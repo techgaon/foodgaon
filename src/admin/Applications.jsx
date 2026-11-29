@@ -83,7 +83,7 @@ function AppFile({ a, onClose }) {
       const terms = { ...feeTerms(config), pct: Number(fee.pct), gstExtra: !!fee.gstExtra };
       terms.onHundred = terms.gstExtra ? Math.round(terms.pct * (1 + terms.cg / 100) * 100) / 100 : terms.pct;
       const rest = {
-        name: a.restName.trim(), tagline: a.tagline || '', address: [a.address, a.landmark, a.town, a.pincode].filter(Boolean).join(', '), ownerPhone: p10, ownerName: a.ownerName,
+        name: a.restName.trim(), tagline: a.tagline || '', address: [a.address, a.landmark, a.town, a.pincode].filter(Boolean).join(', '), ownerPhone: p10, ownerName: a.ownerName, ownerEmails: a.loginEmail ? [String(a.loginEmail).toLowerCase()] : [],
         fssai: a.fssai, gstin: a.gstin || '', radiusKm: Number(a.radiusKm) || 5, minOrder: Number(config.minOrder) || 50, prepMins: Number(a.prepMins) || 20,
         openTime: a.openTime || '', closeTime: a.closeTime || '', priceInclGst: a.priceInclGst !== false, upiId: a.upiId || '', upiName: a.restName,
         cover, open: false, rating: 4.2, sort: 20, demo: false, cuisines: [], lat: null, lng: null,
@@ -92,6 +92,7 @@ function AppFile({ a, onClose }) {
       await bulk([
         ['set', 'restaurants', id, rest],
         ['set', 'staff', '+91' + p10, { restaurant: id, name: a.ownerName || a.restName }],
+        ...(a.loginEmail ? [['set', 'staffEmail', String(a.loginEmail).toLowerCase(), { phone: '+91' + p10, restId: id, kind: 'owner' }]] : []),
       ]);
       await setAppStatus(uid, a, 'approved', 'admin', note || `Fee: ${feeLine(terms)}`, { restaurantId: id, terms, note: '' });
       toast(t('Approved. The owner can now open the restaurant panel.'));

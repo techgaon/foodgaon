@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Icon, BottomNav, Toggle, Empty, Sheet, Field, useToast, Img, Logo, Confirm } from '../ui.jsx';
 import { useApp, RoleSwitchButton } from '../App.jsx';
 import { useRestaurants, useItems, useList, ACTIVE , isRealOrder } from '../lib/data.js';
-import { put, patch, remove, bulk, getList, watchList, getOne } from '../lib/fb.js';
+import { put, patch, remove, bulk, getList, watchList, getOne, parseMails, mailOps } from '../lib/fb.js';
 import { rupee, todayKey, dayKey, plain, fmtDateTime, tel, wa } from '../lib/utils.js';
 import { RESTAURANTS, ITEMS, BANNERS, DEFAULT_CONFIG, STAFF, OFFERS, DEMO_OFFER_IDS, OLD_STAFF, TEST_DATA_BEFORE } from '../data/menu.js';
 import { OrderCard, Earnings } from '../restaurant/RestaurantApp.jsx';
@@ -291,9 +291,19 @@ function RestEditor({ open, r, onClose }) {
   const save = async () => {
     if (!f.name.trim()) { toast(t('Name is required'), 'err'); return; }
     if (f.ownerPhone && !/^\d{10}$/.test(f.ownerPhone)) { toast(t('Enter a valid 10-digit mobile number'), 'err'); return; }
+    const mails = parseMails(f.ownerMailsText ?? (r?.ownerEmails || []).join(', '));
+    if (!mails) { toast(t('Enter valid Gmail addresses (up to 3)'), 'err'); return; }
+    if (mails.length && !f.ownerPhone) { toast(t('Enter owner mobile first'), 'err'); return; }
+    const riderMails = {};
+    for (const rd of r?.riders || []) {
+      const l = parseMails(f['rm_' + rd.phone] ?? (rd.emails || (rd.email ? [rd.email] : [])).join(', '));
+      if (!l) { toast(t('Enter valid Gmail addresses (up to 3)'), 'err'); return; }
+      riderMails[rd.phone] = l;
+    }
     const id = r?.id || f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Date.now().toString(36).slice(-3);
     const data = {
-      name: f.name.trim(), tagline: f.tagline.trim(), address: f.address.trim(), ownerPhone: f.ownerPhone, ownerName: f.ownerName.trim(),
+      name: f.name.trim(), tagline: f.tagline.trim(), address: f.address.trim(), ownerPhone: f.ownerPhone, ownerName: f.ownerName.trim(), ownerEmails: mails,
+      ...(r?.riders ? { riders: r.riders.map(({ email, ...rd }) => ({ ...rd, emails: riderMails[rd.phone] || [] })) } : {}),
       fssai: (f.fssai || '').trim(), gstin: (f.gstin || '').trim().toUpperCase(), radiusKm: Number(f.radiusKm) || 5, minOrder: Number(f.minOrder) || 0,
       prepMins: Number(f.prepMins) || 20, cover: f.cover || '', open: r?.open ?? true, rating: r?.rating ?? 4.2, sort: r?.sort ?? 20, demo: false,
       cuisines: r?.cuisines || [], lat: r?.lat || null, lng: r?.lng || null,
@@ -303,6 +313,8 @@ function RestEditor({ open, r, onClose }) {
     try {
       const ops = [['set', 'restaurants', id, data]];
       if (f.ownerPhone) ops.push(['set', 'staff', '+91' + f.ownerPhone, { restaurant: id, name: f.ownerName || f.name }]);
+      ops.push(...mailOps([...(r?.ownerEmails || []), ...(r?.ownerEmail ? [r.ownerEmail] : [])], f.ownerPhone ? mails : [], { phone: '+91' + f.ownerPhone, restId: id, kind: 'owner' }));
+      for (const rd of r?.riders || []) ops.push(...mailOps([...(rd.emails || []), ...(rd.email ? [rd.email] : [])], riderMails[rd.phone], { phone: rd.phone, restId: id, kind: 'rider' }));
       if (r?.ownerPhone && r.ownerPhone !== f.ownerPhone) ops.push(['set', 'staff', '+91' + r.ownerPhone, { restaurant: '' }]);
       await bulk(ops);
       toast(t('Saved')); onClose();
@@ -318,6 +330,10 @@ function RestEditor({ open, r, onClose }) {
         <Field label="Owner mobile" hint="This number logs in to the restaurant panel"><input className="input" inputMode="numeric" maxLength={10} value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label="Owner name"><input className="input" value={f.ownerName} onChange={set('ownerName')} /></Field>
       </div>
+      <Field label="Owner Gmail IDs for login (up to 3)" hint="Separate with comma. Any of these Gmail IDs opens the restaurant panel."><input className="input" type="email" autoComplete="off" placeholder="owner@gmail.com, manager@gmail.com" value={f.ownerMailsText ?? (r?.ownerEmails || []).join(', ')} onChange={set('ownerMailsText')} /></Field>
+      {(r?.riders || []).map((rd) => (
+        <Field key={rd.phone} label={`Delivery partner ${rd.name || ''} (${String(rd.phone).replace('+91', '')}) — Gmail IDs (up to 3)`}><input className="input" type="email" autoComplete="off" placeholder="rider@gmail.com" value={f['rm_' + rd.phone] ?? (rd.emails || (rd.email ? [rd.email] : [])).join(', ')} onChange={set('rm_' + rd.phone)} /></Field>
+      ))}
       <div className="row gap">
         <Field label="FSSAI no. (fill when known)"><input className="input" inputMode="numeric" maxLength={14} value={f.fssai} onChange={(e) => setF({ ...f, fssai: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label="GSTIN"><input className="input" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></Field>

@@ -193,7 +193,9 @@ function Wizard({ user, config, app, step, setStep, onDelete }) {
           <Field label="Owner name *"><TypedInput value={f.ownerName} onChange={set('ownerName')} maxLength={50} ex="Ramesh Kumar Sharma" /></Field>
           <Field label="Owner Aadhaar number * (12 digits)"><input className="input" inputMode="numeric" autoComplete="off" maxLength={14} value={(f.aadhaar || '').replace(/(.{4})(?=.)/g, '$1 ')} onChange={set('aadhaar', (v) => digits(v).slice(0, 12))} placeholder="1234 5678 9012" /></Field>
           <Ok show={!!f.aadhaar} ok={/^\d{12}$/.test(f.aadhaar || '')} bad="Enter 12 digits for Aadhaar" />
-          <Field label="Owner mobile" hint="Your login number — orders come to this"><input className="input" value={plain(f.ownerPhone)} disabled /></Field>
+          {f.loginEmail && !String(f.ownerPhone || '').startsWith('+')
+            ? <Field label="Owner mobile *" hint={`Orders come to this number. You log in with ${f.loginEmail}`}><TypedInput inputMode="numeric" maxLength={10} value={plain(f.ownerPhone)} onChange={set('ownerPhone', digits)} ex="9876543210" plain /></Field>
+            : <Field label="Owner mobile" hint="Your login number — orders come to this"><input className="input" value={plain(f.ownerPhone)} disabled /></Field>}
           <div className="row gap">
             <Field label="Other mobile"><TypedInput inputMode="numeric" maxLength={10} value={f.altPhone} onChange={set('altPhone', digits)} ex="9876543210" plain /></Field>
             <Field label="Email"><TypedInput type="email" value={f.email} onChange={set('email', (v) => v.trim())} maxLength={60} ex="shop@gmail.com" plain /></Field>

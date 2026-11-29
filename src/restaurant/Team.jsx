@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Icon, Sheet, Field, useToast, Empty, WaBtn } from '../ui.jsx';
 import { useList, useDoc } from '../lib/data.js';
-import { patch, put, add } from '../lib/fb.js';
+import { patch, put, add, bulk, parseMails, mailOps } from '../lib/fb.js';
 import { rupee, plain, tel, fmtDateTime, dayKey } from '../lib/utils.js';
 import { UpiButton, UpiQr } from '../components/Pay.jsx';
 import { t } from '../i18n/index.js';
@@ -14,10 +14,22 @@ export default function Team({ rest, orders }) {
   const riders = rest.riders || [];
   const pays = useList('riderPays', [['restaurantId', '==', rest.id]], [rest.id]);
   const [addOpen, setAddOpen] = useState(false);
-  const [f, setF] = useState({ name: '', phone: '' });
+  const [f, setF] = useState({ name: '', phone: '', email: '' });
   const [rate, setRate] = useState(String(rest.riderRate ?? 20));
   const [busy, setBusy] = useState(false);
   const [payTo, setPayTo] = useState(null);
+  const [mailEdit, setMailEdit] = useState(null);
+  const saveMails = async () => {
+    const r = mailEdit.r; const mails = parseMails(mailEdit.text);
+    if (!mails || !mails.length) { toast(t('Enter 1 to 3 Gmail IDs of the delivery partner'), 'err'); return; }
+    setBusy(true);
+    try {
+      await bulk(mailOps([...(r.emails || []), ...(r.email ? [r.email] : [])], mails, { phone: r.phone, restId: rest.id, kind: 'rider' }));
+      await patch('restaurants', rest.id, { riders: riders.map(({ email, ...x }) => (x.phone === r.phone ? { ...x, emails: mails } : x.emails ? x : { ...x, emails: email ? [email] : [] })) });
+      toast(t('Saved')); setMailEdit(null);
+    } catch (e) { console.warn(e); toast(t('Could not save'), 'err'); }
+    setBusy(false);
+  };
 
   const saveRate = async () => { try { await patch('restaurants', rest.id, { riderRate: Number(rate) || 0 }); toast(t('Saved')); } catch { toast(t('Could not save'), 'err'); } };
   const addRider = async () => {
@@ -25,11 +37,14 @@ export default function Team({ rest, orders }) {
     if (f.name.trim().length < 2 || p.length !== 10) { toast(t('Enter name and 10-digit mobile number'), 'err'); return; }
     const phone = '+91' + p;
     if (riders.some((r) => r.phone === phone)) { toast(t('Already added'), 'err'); return; }
+    const mails = parseMails(f.email);
+    if (!mails || !mails.length) { toast(t('Enter 1 to 3 Gmail IDs of the delivery partner'), 'err'); return; }
     setBusy(true);
     try {
       await put('staff', phone, { phone, name: f.name.trim(), rider: true, riderOf: rest.id, admin: false, restaurant: '' });
-      await patch('restaurants', rest.id, { riders: [...riders, { phone, name: f.name.trim() }] });
-      toast(t('Delivery partner added. They can log in with this number.')); setAddOpen(false); setF({ name: '', phone: '' });
+      await bulk(mailOps([], mails, { phone, restId: rest.id, kind: 'rider' }));
+      await patch('restaurants', rest.id, { riders: [...riders, { phone, name: f.name.trim(), emails: mails }] });
+      toast(t('Delivery partner added. They can log in with this Gmail.')); setAddOpen(false); setF({ name: '', phone: '', email: '' });
     } catch (e) { console.warn(e); toast(t('Could not save'), 'err'); }
     setBusy(false);
   };
@@ -38,6 +53,7 @@ export default function Team({ rest, orders }) {
     try {
       await patch('restaurants', rest.id, { riders: riders.filter((x) => x.phone !== r.phone) });
       await put('staff', r.phone, { rider: false, riderOf: '' });
+      await bulk(mailOps([...(r.emails || []), ...(r.email ? [r.email] : [])], [], {})).catch(() => {});
     } catch (e) { console.warn(e); toast(t('Could not save'), 'err'); }
   };
 
@@ -51,14 +67,25 @@ export default function Team({ rest, orders }) {
           <button className="btn primary" onClick={saveRate} style={{ alignSelf: 'flex-end', marginBottom: 12 }}>Save</button>
         </div>
       </div>
-      {riders.map((r) => <RiderCard key={r.phone} r={r} rest={rest} orders={orders} pays={(pays || []).filter((x) => x.riderPhone === r.phone)} onPay={(x) => setPayTo(x)} onRemove={() => removeRider(r)} />)}
+      {riders.map((r) => <React.Fragment key={r.phone}>
+        <RiderCard r={r} rest={rest} orders={orders} pays={(pays || []).filter((x) => x.riderPhone === r.phone)} onPay={(x) => setPayTo(x)} onRemove={() => removeRider(r)} />
+        <p className="tiny muted" style={{ margin: '-6px 4px 12px' }} data-notr="">Gmail login: {(r.emails || (r.email ? [r.email] : [])).join(', ') || '—'} · <button type="button" className="link" onClick={() => setMailEdit({ r, text: (r.emails || (r.email ? [r.email] : [])).join(', ') })}>Edit Gmail</button></p>
+      </React.Fragment>)}
       {!riders.length && <Empty icon="bike" title="No delivery partner yet" text="Add your delivery boy. He logs in with his own mobile number." />}
       <button className="btn ghost block" onClick={() => setAddOpen(true)}><Icon name="plus" size={18} /> Add delivery partner</button>
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add delivery partner">
         <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-notr="" /></Field>
         <Field label="Mobile number"><input className="input" inputMode="numeric" maxLength={10} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label="Gmail IDs for login (1 to 3, comma separated)"><input className="input" type="email" autoComplete="off" placeholder="name@gmail.com, other@gmail.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <button className="btn primary block lg" disabled={busy} onClick={addRider}>Add</button>
+      </Sheet>
+      <Sheet open={!!mailEdit} onClose={() => setMailEdit(null)} title="Delivery partner Gmail IDs">
+        {mailEdit && <>
+          <p className="small muted" data-notr="">{mailEdit.r.name} · {String(mailEdit.r.phone).replace('+91', '')}</p>
+          <Field label="Gmail IDs for login (1 to 3, comma separated)"><input className="input" type="email" autoComplete="off" value={mailEdit.text} onChange={(e) => setMailEdit({ ...mailEdit, text: e.target.value })} /></Field>
+          <button className="btn primary block lg" disabled={busy} onClick={saveMails}>Save</button>
+        </>}
       </Sheet>
       {payTo && <PaySheet x={payTo} rest={rest} onClose={() => setPayTo(null)} />}
     </div>

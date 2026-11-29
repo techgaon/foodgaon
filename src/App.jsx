@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { auth, onAuthStateChanged, fullSignOut, watchDoc, watchDocLive, phoneOf } from './lib/fb.js';
+import { auth, onAuthStateChanged, fullSignOut, watchDoc, watchDocLive, phoneOf, emailKey, setEmailPhone, SUPER_EMAILS } from './lib/fb.js';
 import { LS } from './lib/utils.js';
 import { SUPER_ADMIN } from './firebase-config.js';
 import { DEFAULT_CONFIG } from './data/menu.js';
@@ -35,12 +35,22 @@ export default function App() {
   useEffect(() => { const t = setTimeout(() => setSplash(false), 2200); return () => clearTimeout(t); }, []);
   useEffect(() => onAuthStateChanged(auth, (u) => setUser(u)), []);
   useEffect(() => watchDoc('config', 'app', (d) => d && setConfig({ ...DEFAULT_CONFIG, ...d, gstin: d.gstin || DEFAULT_CONFIG.gstin, firmAddress: d.firmAddress && d.firmAddress.length > 40 ? d.firmAddress : DEFAULT_CONFIG.firmAddress })), []);
-  const phone = phoneOf(user);
+  // Google login: find the work number linked to this email (staffEmail/{email})
+  const [mapTick, setMapTick] = useState(0);
+  const [mapReady, setMapReady] = useState(true);
+  const mailKey = user && !user.phoneNumber && !/@login\.foodgaon\.app$/.test(user.email || '') ? emailKey(user.email) : '';
+  useEffect(() => {
+    if (!mailKey || SUPER_EMAILS.includes(mailKey)) { setMapReady(true); return undefined; }
+    setMapReady(false);
+    return watchDoc('staffEmail', mailKey, (d) => { setEmailPhone(mailKey, d?.phone || ''); setMapTick((x) => x + 1); setMapReady(true); });
+  }, [mailKey]);
+  const phone = useMemo(() => phoneOf(user), [user, mapTick]); // eslint-disable-line
   useEffect(() => {
     setStaff(null); setStaffReady(false);
+    if (!mapReady) return undefined;
     if (!phone) { setStaffReady(true); return; }
     return watchDoc('staff', phone, (d) => { setStaff(d); setStaffReady(true); });
-  }, [phone]);
+  }, [phone, mapReady]);
 
   // a deleted restaurant must not keep its owner panel
   const [restGone, setRestGone] = useState(false);

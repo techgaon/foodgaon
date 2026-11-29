@@ -181,11 +181,38 @@ export async function mockLogin(phone10, code) {
   } catch (error) { await signOut(auth); throw error; }
 }
 /** +91 phone of the signed-in user (real SMS login, or mock login email) */
+/* ---------- Google email → work identity (admin / restaurant / delivery partner) ----------
+   Staff records stay keyed by mobile number. A Google email is linked to that number through
+   staffEmail/{email} (written by an admin or by the restaurant for its riders). Super admins are fixed here. */
+export const SUPER_EMAILS = ['bhanupandey77@gmail.com', 'surajbhanpandey853@gmail.com'];
+export const emailKey = (e) => String(e || '').trim().toLowerCase();
+const emailPhone = {};
+export const validMail = (m) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m);
+/** "a@x.com, b@y.com" → ['a@x.com','b@y.com'] (lower-case, unique, max 3); null when one is not a valid email */
+export function parseMails(s, max = 3) {
+  const l = [...new Set(String(s || '').split(/[\s,;]+/).map(emailKey).filter(Boolean))];
+  return l.every(validMail) ? l.slice(0, max) : null;
+}
+/** batch ops that link the new Gmail list to a work number and unlink removed ones */
+export function mailOps(oldList, newList, data) {
+  const o = (oldList || []).map(emailKey), n = newList || [];
+  return [...n.map((m) => ['set', 'staffEmail', m, data]), ...o.filter((m) => m && !n.includes(m)).map((m) => ['del', 'staffEmail', m])];
+}
+export function setEmailPhone(email, phone) { emailPhone[emailKey(email)] = phone || ''; }
+export async function loadEmailPhone(u) {
+  const k = emailKey(u?.email);
+  if (!k || SUPER_EMAILS.includes(k)) return;
+  const d = await getOne('staffEmail', k).catch(() => null);
+  setEmailPhone(k, d?.phone || '');
+}
 export function phoneOf(u) {
   if (!u) return '';
   if (u.phoneNumber) return u.phoneNumber;
   const m = /^(91\d{10})@login\.foodgaon\.app$/.exec(u.email || '');
-  return m ? '+' + m[1] : '';
+  if (m) return '+' + m[1];
+  const k = emailKey(u.email);
+  if (SUPER_EMAILS.includes(k)) return '+919129203268';
+  return emailPhone[k] || '';
 }
 
 /* ---------- Google ---------- */

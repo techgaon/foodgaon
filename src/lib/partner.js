@@ -47,7 +47,7 @@ export const feeLineHi = (f) => (f.gstExtra
 
 export const blankApp = (user) => ({
   status: 'draft', ownerPhone: phoneOf(user), uid: user.uid,
-  restName: '', tagline: '', address: '', town: '', landmark: '', pincode: '', ownerName: user.displayName || '', altPhone: '', email: '',
+  restName: '', tagline: '', address: '', town: '', landmark: '', pincode: '', ownerName: user.displayName || '', altPhone: '', email: user.email && !/@login\.foodgaon\.app$/.test(user.email) ? user.email : '', loginEmail: user.email && !/@login\.foodgaon\.app$/.test(user.email) ? String(user.email).toLowerCase() : '',
   aadhaar: '', fssai: '', gstin: '', pan: '', vegOnly: true, priceInclGst: true, openTime: '10:00', closeTime: '22:00', prepMins: 20, radiusKm: 5,
   ownRiders: 1, bankName: '', bankHolder: '', bankAcc: '', bankIfsc: '', upiId: '',
   docs: {}, history: [], note: '',
