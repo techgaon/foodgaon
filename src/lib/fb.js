@@ -184,7 +184,7 @@ export async function mockLogin(phone10, code) {
 /* ---------- Google email → work identity (admin / restaurant / delivery partner) ----------
    Staff records stay keyed by mobile number. A Google email is linked to that number through
    staffEmail/{email} (written by an admin or by the restaurant for its riders). Super admins are fixed here. */
-export const SUPER_EMAILS = ['bhanupandey77@gmail.com', 'surajbhanpandey853@gmail.com'];
+export const SUPER_EMAILS = ['surajbhanpandey853@gmail.com', 'techgaonai@gmail.com'];
 export const emailKey = (e) => String(e || '').trim().toLowerCase();
 const emailPhone = {};
 export const validMail = (m) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m);
