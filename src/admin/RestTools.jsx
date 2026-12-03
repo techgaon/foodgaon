@@ -47,7 +47,7 @@ export default function RestTools() {
           <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{t(l)}</button>
         ))}
       </div>
-      {mode === 'pay' && <PayCard chosen={chosen} />}
+      {mode === 'pay' && <PayCard key={sel.join(',')} chosen={chosen} />}
       {mode === 'fee' && <FeeCard chosen={chosen} />}
       {(mode === 'msg' || mode === 'notice') && <SendCard key={mode} kind={mode} chosen={chosen} />}
       <SentList />
