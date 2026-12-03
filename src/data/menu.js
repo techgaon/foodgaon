@@ -29,13 +29,6 @@ export const RESTAURANTS = [
     address: 'Main Road, Haidergarh, Barabanki', lat: HG.lat + 0.001, lng: HG.lng + 0.001, sort: 0,
   },
   {
-    id: 'raju-lassi', name: 'Raju Lassi', ownerPhone: '9198427160', ownerName: 'Raju', ...REAL,
-    riders: [],
-    tagline: 'Thick lassi, shakes & fresh sweets', cuisines: ['lassi', 'sweets'],
-    cover: photo('lassi'), rating: 4.6, prepMins: 10, open: true, demo: false,
-    address: 'Main Market, Haidergarh, Barabanki', lat: HG.lat, lng: HG.lng, sort: 1,
-  },
-  {
     id: 'annapurna', name: 'Annapurna Bhojnalaya', ownerPhone: '', ownerName: '',
     tagline: 'Homestyle North Indian thali & paneer', cuisines: ['northindian', 'thali'],
     cover: photo('thali'), rating: 4.4, prepMins: 25, open: true, demo: true,
@@ -76,18 +69,6 @@ const I = (restaurantId, key, name, cat, price, kcal, qty, desc, extra = {}) => 
 export const ITEMS = [
   // Parag Milk Parlour & Restaurant: real menu comes from data/paragMenu.js (menu pack)
 
-  // Raju Lassi
-  I('raju-lassi', 'lassi', 'Sweet Lassi', 'lassi', 40, 260, '1 glass (300 ml)', 'Thick curd lassi topped with malai', { best: true }),
-  I('raju-lassi', 'mango_lassi', 'Mango Lassi', 'lassi', 60, 320, '1 glass (300 ml)', 'Lassi blended with ripe mango pulp'),
-  I('raju-lassi', 'kesar_lassi', 'Kesar Badam Lassi', 'lassi', 70, 350, '1 glass (300 ml)', 'Saffron, almonds and malai', { img: 'lassi' }),
-  I('raju-lassi', 'banana_shake', 'Banana Shake', 'lassi', 60, 290, '1 glass (300 ml)', 'Fresh banana and chilled milk'),
-  I('raju-lassi', 'cold_coffee', 'Cold Coffee', 'lassi', 70, 280, '1 glass (300 ml)', 'Creamy chilled coffee with ice cream'),
-  I('raju-lassi', 'falooda', 'Royal Falooda', 'lassi', 90, 450, '1 glass', 'Rose syrup, sabja, vermicelli & kulfi', { best: true }),
-  I('raju-lassi', 'rabri', 'Rabri', 'sweets', 60, 300, '100 g', 'Slow-cooked thickened milk with dry fruits'),
-  I('raju-lassi', 'kulfi', 'Malai Kulfi', 'sweets', 30, 180, '1 piece', 'Traditional pista malai kulfi'),
-  I('raju-lassi', 'gulab_jamun', 'Gulab Jamun', 'sweets', 30, 300, '2 pieces', 'Soft khoya jamun in sugar syrup'),
-  I('raju-lassi', 'rasmalai', 'Rasmalai', 'sweets', 50, 280, '2 pieces', 'Chenna discs in saffron milk'),
-  I('raju-lassi', 'chai', 'Kulhad Masala Chai', 'lassi', 15, 90, '1 kulhad', 'Ginger-cardamom tea'),
 
   // Annapurna Bhojnalaya
   I('annapurna', 'thali', 'Special Veg Thali', 'thali', 120, 850, '1 thali', 'Paneer, dal, seasonal sabzi, rice, 3 roti, salad, sweet', { best: true }),
@@ -135,9 +116,6 @@ export const ITEMS = [
   I('mithaas', 'dahi_bhalla', 'Dahi Bhalla', 'chaat', 50, 320, '3 pieces', 'Soft bhalla in sweet curd'),
 
   // --- more dishes ---
-  I('raju-lassi', 'chaas', 'Masala Chaas', 'lassi', 20, 70, '1 glass (300 ml)', 'Spiced buttermilk with roasted jeera'),
-  I('raju-lassi', 'thandai', 'Kesar Thandai', 'lassi', 60, 300, '1 glass', 'Chilled milk with dry fruits, saunf & saffron'),
-  I('raju-lassi', 'badam_milk', 'Badam Milk', 'lassi', 50, 260, '1 glass', 'Warm or chilled almond milk'),
 
   I('mithaas', 'gajar_halwa', 'Gajar ka Halwa', 'sweets', 60, 330, '100 g', 'Slow-cooked carrot halwa with khoya & nuts', { best: true }),
   I('mithaas', 'kheer', 'Seviyan Kheer', 'sweets', 50, 280, '1 bowl', 'Vermicelli cooked in sweet milk with raisins'),
@@ -229,7 +207,6 @@ export const DEFAULT_CONFIG = {
 export const STAFF = [
   { phone: '+919129203268', name: 'TechGaon Admin', admin: true, restaurant: '', rider: false, riderOf: '' },
   { phone: '+919415333145', name: 'Parag', admin: false, restaurant: 'parag', rider: false, riderOf: '' },
-  { phone: '+919198427160', name: 'Raju', admin: false, restaurant: 'raju-lassi', rider: false, riderOf: '' },
   { phone: '+919695256588', name: 'Deepak', admin: false, restaurant: '', rider: true, riderOf: 'parag' },
 ];
 
@@ -237,6 +214,6 @@ export const STAFF = [
 export const PARAG_OLD_IDS = ["parag--rabri", "parag--jalebi", "parag--badam_milk", "parag--lassi", "parag--mango_lassi", "parag--choco_shake", "parag--straw_shake", "parag--cold_coffee", "parag--thandai", "parag--kulfi", "parag--rasmalai", "parag--gulab_jamun", "parag--rasgulla", "parag--barfi", "parag--peda", "parag--pbm", "parag--shahi_paneer", "parag--kadai_paneer", "parag--paneer_tikka", "parag--malai_kofta", "parag--dal_makhani", "parag--naan", "parag--roti", "parag--lachha", "parag--jeera_rice", "parag--veg_biryani", "parag--thali", "parag--chole_bhature", "parag--masala_dosa", "parag--chowmein", "parag--paneer_pakora", "parag--pav_bhaji", "parag--sandwich"];
 
 // staff numbers that no longer work for FoodGaon (removed by the admin's one-time cleanup)
-export const OLD_STAFF = ['+919120799904', '+911234567890', '+911234567891'];
+export const OLD_STAFF = ['+919120799904', '+911234567890', '+911234567891', '+919198427160'];
 // everything (orders, reviews, rider pays, settlements) created before this moment was test data
 export const TEST_DATA_BEFORE = typeof __BUILD_MS__ !== 'undefined' ? __BUILD_MS__ : 0; // the moment this version was built
