@@ -4,6 +4,7 @@ import { useApp } from '../App.jsx';
 import { bulk, patch, parseMails, mailOps, emailKey, SUPER_EMAILS } from '../lib/fb.js';
 import { PAY_WAYS } from '../admin/RestTools.jsx';
 import { t } from '../i18n/index.js';
+import MailBoxes, { toBoxes } from '../components/MailBoxes.jsx';
 
 /* Restaurant → Shop: payment ways the shop accepts.
    payOffShop = the shop's own switches; payOff = switched off by FoodGaon admin (locked here). */
@@ -45,16 +46,9 @@ export function ShopLoginMails({ rest }) {
   const { user, staff, phone } = useApp();
   const toast = useToast();
   const old = [...new Set([...(rest.ownerEmails || []), ...(rest.ownerEmail ? [rest.ownerEmail] : [])].map(emailKey).filter(Boolean))];
-  const [box, setBox] = useState(() => [0, 1, 2].map((i) => old[i] || ''));
+  const [box, setBox] = useState(() => toBoxes(old));
   const [busy, setBusy] = useState(false);
   const me = emailKey(user?.email);
-  // typing "@" fills "gmail.com" at once; it can be erased or changed like normal text
-  const type = (i, v) => {
-    const prev = box[i];
-    const val = v.length > prev.length && v.endsWith('@') && v.indexOf('@') === v.length - 1 ? v + 'gmail.com' : v;
-    setBox(box.map((x, j) => (j === i ? val.replace(/\s/g, '') : x)));
-  };
-  const clear = (i) => setBox(box.map((x, j) => (j === i ? '' : x)));
   const save = async () => {
     const mails = parseMails(box.filter(Boolean).join(','));
     if (!mails) { toast(t('Enter a full Gmail ID, e.g. name@gmail.com'), 'err'); return; }
@@ -65,7 +59,7 @@ export function ShopLoginMails({ rest }) {
     setBusy(true);
     try {
       await bulk([...mailOps(old, mails, { phone: ph, restId: rest.id, kind: 'owner' }), ['update', 'restaurants', rest.id, { ownerEmails: mails }]]);
-      setBox([0, 1, 2].map((i) => mails[i] || ''));
+      setBox(toBoxes(mails));
       toast(t('Saved'));
     } catch (e) { console.warn(e); toast(t('Could not save. This Gmail ID may already be linked to another shop.'), 'err'); }
     setBusy(false);
@@ -74,14 +68,7 @@ export function ShopLoginMails({ rest }) {
     <div className="card">
       <h4><Icon name="user" size={18} /> {t('Login Gmail IDs (up to 3)')}</h4>
       <p className="tiny muted">{t('Anyone logging in with these Gmail IDs opens this restaurant panel.')}</p>
-      {box.map((v, i) => (
-        <div key={i} className="row gap" style={{ alignItems: 'center', marginBottom: 8 }}>
-          <b className="muted" style={{ width: 18 }}>{i + 1}.</b>
-          <input className="input grow" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-notr=""
-            placeholder={i ? 'manager@gmail.com' : 'owner@gmail.com'} value={v} onChange={(e) => type(i, e.target.value)} />
-          {v && <button type="button" className="icon-btn" aria-label={t('Remove')} onClick={() => clear(i)}><Icon name="trash" size={16} /></button>}
-        </div>
-      ))}
+      <MailBoxes value={box} onChange={setBox} placeholder="owner@gmail.com" />
       <button className="btn primary block" disabled={busy} onClick={save}>{busy ? t('Saving…') : t('Save Gmail IDs')}</button>
     </div>
   );
