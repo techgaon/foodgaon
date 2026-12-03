@@ -399,7 +399,7 @@ function Settings() {
         gstPct: Number(f.gstPct) || 0, radiusKm: Number(f.radiusKm) || 0, otpMode: f.otpMode === 'real' ? 'real' : 'mock', otpApi: (f.otpApi || '').trim(),
         firmName: (f.firmName || '').trim(), firmAddress: (f.firmAddress || '').trim(), gstin: (f.gstin || '').trim().toUpperCase(), supportEmail: (f.supportEmail || '').trim(),
         minOrder: Number(f.minOrder) || 0, supportPhone: (f.supportPhone || '').trim(), upiNowEnabled: f.upiNowEnabled !== false, upiLiveEnabled: f.upiLiveEnabled !== false, platformFee: Number(f.platformFee) || 0,
-        serviceArea: f.serviceArea || '', gatewayEnabled: !!f.gatewayEnabled, codEnabled: !!f.codEnabled, upiEnabled: !!f.upiEnabled, showCalories: !!f.showCalories,
+        serviceArea: f.serviceArea || '', gatewayEnabled: !!f.gatewayEnabled, codEnabled: f.codEnabled !== false, upiEnabled: f.upiEnabled !== false, showCalories: !!f.showCalories,
       });
       toast(t('Saved'));
     } catch { toast(t('Could not save'), 'err'); }
@@ -440,8 +440,8 @@ function Settings() {
         <label className="check-row"><input type="checkbox" checked={f.upiLiveEnabled !== false} onChange={(e) => setF({ ...f, upiLiveEnabled: e.target.checked })} /> Pay via UPI Live (direct merchant UPI)</label>
         <label className="check-row"><input type="checkbox" checked={f.upiNowEnabled !== false} onChange={(e) => setF({ ...f, upiNowEnabled: e.target.checked })} /> Pay now by UPI</label>
         <p className="tiny muted">These switch a payment way off for every restaurant. To switch it off for one or a few restaurants, use Restaurants → Tools.</p>
-        <label className="check-row"><input type="checkbox" checked={!!f.upiEnabled} onChange={(e) => setF({ ...f, upiEnabled: e.target.checked })} /> Pay on delivery by UPI</label>
-        <label className="check-row"><input type="checkbox" checked={!!f.codEnabled} onChange={(e) => setF({ ...f, codEnabled: e.target.checked })} /> Cash on delivery</label>
+        <label className="check-row"><input type="checkbox" checked={f.upiEnabled !== false} onChange={(e) => setF({ ...f, upiEnabled: e.target.checked })} /> Pay on delivery by UPI</label>
+        <label className="check-row"><input type="checkbox" checked={f.codEnabled !== false} onChange={(e) => setF({ ...f, codEnabled: e.target.checked })} /> Cash on delivery</label>
         <div className="row gap">
           <Field label="Pause COD when shop owes ₹" hint="0 = never pause"><input className="input" inputMode="numeric" value={f.codDueLimit ?? 0} onChange={(e) => setF({ ...f, codDueLimit: e.target.value.replace(/\D/g, '') })} /></Field>
           <Field label="Stop COD for a customer after refusals" hint="0 = never"><input className="input" inputMode="numeric" value={f.codRefuseLimit ?? 2} onChange={(e) => setF({ ...f, codRefuseLimit: e.target.value.replace(/\D/g, '') })} /></Field>
