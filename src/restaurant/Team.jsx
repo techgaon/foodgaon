@@ -5,6 +5,7 @@ import { patch, put, add, bulk, parseMails, mailOps } from '../lib/fb.js';
 import { rupee, plain, tel, fmtDateTime, dayKey } from '../lib/utils.js';
 import { UpiButton, UpiQr } from '../components/Pay.jsx';
 import { t } from '../i18n/index.js';
+import MailBoxes, { toBoxes } from '../components/MailBoxes.jsx';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -14,13 +15,13 @@ export default function Team({ rest, orders }) {
   const riders = rest.riders || [];
   const pays = useList('riderPays', [['restaurantId', '==', rest.id]], [rest.id]);
   const [addOpen, setAddOpen] = useState(false);
-  const [f, setF] = useState({ name: '', phone: '', email: '' });
+  const [f, setF] = useState({ name: '', phone: '', box: toBoxes([]) });
   const [rate, setRate] = useState(String(rest.riderRate ?? 20));
   const [busy, setBusy] = useState(false);
   const [payTo, setPayTo] = useState(null);
   const [mailEdit, setMailEdit] = useState(null);
   const saveMails = async () => {
-    const r = mailEdit.r; const mails = parseMails(mailEdit.text);
+    const r = mailEdit.r; const mails = parseMails(mailEdit.box.filter(Boolean).join(','));
     if (!mails || !mails.length) { toast(t('Enter 1 to 3 Gmail IDs of the delivery partner'), 'err'); return; }
     setBusy(true);
     try {
@@ -37,14 +38,14 @@ export default function Team({ rest, orders }) {
     if (f.name.trim().length < 2 || p.length !== 10) { toast(t('Enter name and 10-digit mobile number'), 'err'); return; }
     const phone = '+91' + p;
     if (riders.some((r) => r.phone === phone)) { toast(t('Already added'), 'err'); return; }
-    const mails = parseMails(f.email);
+    const mails = parseMails(f.box.filter(Boolean).join(','));
     if (!mails || !mails.length) { toast(t('Enter 1 to 3 Gmail IDs of the delivery partner'), 'err'); return; }
     setBusy(true);
     try {
       await put('staff', phone, { phone, name: f.name.trim(), rider: true, riderOf: rest.id, admin: false, restaurant: '' });
       await bulk(mailOps([], mails, { phone, restId: rest.id, kind: 'rider' }));
       await patch('restaurants', rest.id, { riders: [...riders, { phone, name: f.name.trim(), emails: mails }] });
-      toast(t('Delivery partner added. They can log in with this Gmail.')); setAddOpen(false); setF({ name: '', phone: '', email: '' });
+      toast(t('Delivery partner added. They can log in with this Gmail.')); setAddOpen(false); setF({ name: '', phone: '', box: toBoxes([]) });
     } catch (e) { console.warn(e); toast(t('Could not save'), 'err'); }
     setBusy(false);
   };
@@ -69,21 +70,23 @@ export default function Team({ rest, orders }) {
       </div>
       {riders.map((r) => <React.Fragment key={r.phone}>
         <RiderCard r={r} rest={rest} orders={orders} pays={(pays || []).filter((x) => x.riderPhone === r.phone)} onPay={(x) => setPayTo(x)} onRemove={() => removeRider(r)} />
-        <p className="tiny muted" style={{ margin: '-6px 4px 12px' }} data-notr="">Gmail login: {(r.emails || (r.email ? [r.email] : [])).join(', ') || '—'} · <button type="button" className="link" onClick={() => setMailEdit({ r, text: (r.emails || (r.email ? [r.email] : [])).join(', ') })}>Edit Gmail</button></p>
+        <p className="tiny muted" style={{ margin: '-6px 4px 12px' }} data-notr="">Gmail login: {(r.emails || (r.email ? [r.email] : [])).join(', ') || '—'} · <button type="button" className="link" onClick={() => setMailEdit({ r, box: toBoxes(r.emails || (r.email ? [r.email] : [])) })}>Edit Gmail</button></p>
       </React.Fragment>)}
-      {!riders.length && <Empty icon="bike" title="No delivery partner yet" text="Add your delivery boy. He logs in with his own mobile number." />}
+      {!riders.length && <Empty icon="bike" title="No delivery partner yet" text="Add your delivery boy. He logs in with his own Gmail ID." />}
       <button className="btn ghost block" onClick={() => setAddOpen(true)}><Icon name="plus" size={18} /> Add delivery partner</button>
 
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add delivery partner">
         <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-notr="" /></Field>
         <Field label="Mobile number"><input className="input" inputMode="numeric" maxLength={10} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, '') })} /></Field>
-        <Field label="Gmail IDs for login (1 to 3, comma separated)"><input className="input" type="email" autoComplete="off" placeholder="name@gmail.com, other@gmail.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <p className="field-label">{t('Gmail IDs for login (1 to 3)')}</p>
+        <MailBoxes value={f.box} onChange={(box) => setF({ ...f, box })} placeholder="rider@gmail.com" />
         <button className="btn primary block lg" disabled={busy} onClick={addRider}>Add</button>
       </Sheet>
       <Sheet open={!!mailEdit} onClose={() => setMailEdit(null)} title="Delivery partner Gmail IDs">
         {mailEdit && <>
           <p className="small muted" data-notr="">{mailEdit.r.name} · {String(mailEdit.r.phone).replace('+91', '')}</p>
-          <Field label="Gmail IDs for login (1 to 3, comma separated)"><input className="input" type="email" autoComplete="off" value={mailEdit.text} onChange={(e) => setMailEdit({ ...mailEdit, text: e.target.value })} /></Field>
+          <p className="field-label">{t('Gmail IDs for login (1 to 3)')}</p>
+          <MailBoxes value={mailEdit.box} onChange={(box) => setMailEdit({ ...mailEdit, box })} placeholder="rider@gmail.com" />
           <button className="btn primary block lg" disabled={busy} onClick={saveMails}>Save</button>
         </>}
       </Sheet>
