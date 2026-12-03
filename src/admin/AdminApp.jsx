@@ -17,7 +17,8 @@ import MapView from '../components/MapView.jsx';
 import Promos from './Promos.jsx';
 import { DocSheet, GstReport } from '../components/Docs.jsx';
 import { UpiEditor } from '../components/Pay.jsx';
-import { dueOf } from '../restaurant/RestaurantApp.jsx';
+import { dueOf, dueLimitOf } from '../restaurant/RestaurantApp.jsx';
+import OrderHistory from '../components/OrderHistory.jsx';
 import { t } from '../i18n/index.js';
 import Applications, { usePartnerApps } from './Applications.jsx';
 import RestTools from './RestTools.jsx';
@@ -189,13 +190,17 @@ function Dashboard({ orders, go }) {
 function LiveOrders({ orders }) {
   const { config } = useApp();
   const [show, setShow] = useState('live');
+  const [all, setAll] = useState(null);
+  useEffect(() => { if (show === 'all' && !all) getList('orders', []).then((l) => setAll(l.filter(isRealOrder))).catch(() => setAll([])); }, [show]); // eslint-disable-line
   if (!orders) return null;
   const list = orders.filter((o) => (show === 'live' ? ACTIVE.includes(o.status) : !ACTIVE.includes(o.status))).sort((a, b) => b.createdMs - a.createdMs);
   return (
     <div className="pad-x">
-      <div className="seg"><button className={show === 'live' ? 'on' : ''} onClick={() => setShow('live')}>Live</button><button className={show === 'done' ? 'on' : ''} onClick={() => setShow('done')}>Completed (2 days)</button></div>
-      {!list.length && <Empty icon="receipt" title="No orders here" />}
-      {list.map((o) => <OrderCard key={o.id} o={o} riders={config.riders || []} showRest admin />)}
+      <div className="seg"><button className={show === 'live' ? 'on' : ''} onClick={() => setShow('live')}>Live</button><button className={show === 'done' ? 'on' : ''} onClick={() => setShow('done')}>Completed (2 days)</button><button className={show === 'all' ? 'on' : ''} onClick={() => setShow('all')}>{t('All old orders')}</button></div>
+      {show === 'all' ? <div className="card"><OrderHistory orders={all} showRest /></div> : <>
+        {!list.length && <Empty icon="receipt" title="No orders here" />}
+        {list.map((o) => <OrderCard key={o.id} o={o} riders={config.riders || []} showRest admin />)}
+      </>}
     </div>
   );
 }
@@ -444,7 +449,7 @@ function Settings() {
         <label className="check-row"><input type="checkbox" checked={f.upiEnabled !== false} onChange={(e) => setF({ ...f, upiEnabled: e.target.checked })} /> Pay on delivery by UPI</label>
         <label className="check-row"><input type="checkbox" checked={f.codEnabled !== false} onChange={(e) => setF({ ...f, codEnabled: e.target.checked })} /> Cash on delivery</label>
         <div className="row gap">
-          <Field label="Pause COD when shop owes ₹" hint="0 = never pause"><input className="input" inputMode="numeric" value={f.codDueLimit ?? 0} onChange={(e) => setF({ ...f, codDueLimit: e.target.value.replace(/\D/g, '') })} /></Field>
+          <Field label="Dues limit ₹ (default for all shops)" hint="COD pauses above this · 0 = never · set per shop in Restaurants → Tools → Dues"><input className="input" inputMode="numeric" value={f.codDueLimit ?? 0} onChange={(e) => setF({ ...f, codDueLimit: e.target.value.replace(/\D/g, '') })} /></Field>
           <Field label="Stop COD for a customer after refusals" hint="0 = never"><input className="input" inputMode="numeric" value={f.codRefuseLimit ?? 2} onChange={(e) => setF({ ...f, codRefuseLimit: e.target.value.replace(/\D/g, '') })} /></Field>
         </div>
         <Field label="Quality alert after complaints (7 days)"><input className="input" inputMode="numeric" value={f.qualityAlertAt ?? 3} onChange={(e) => setF({ ...f, qualityAlertAt: e.target.value.replace(/\D/g, '') })} /></Field>
@@ -616,15 +621,17 @@ function QualityAlerts() {
 function useCodGuard() {
   const { config } = useApp();
   const rests = useRestaurants();
-  const limit = Number(config.codDueLimit) || 0;
+  const limits = (rests || []).filter((r) => !r.demo).map((r) => `${r.id}:${dueLimitOf(r, config)}`).join(',');
   useEffect(() => {
     if (!rests) return;
     let on = true;
     (async () => {
       try {
-        const [orders, setts] = limit ? await Promise.all([getList('orders', [['status', '==', 'delivered']]), getList('settlements', [])]) : [[], []];
+        const any = rests.some((r) => !r.demo && dueLimitOf(r, config) > 0);
+        const [orders, setts] = any ? await Promise.all([getList('orders', [['status', '==', 'delivered']]), getList('settlements', [])]) : [[], []];
         const ops = [];
         rests.filter((r) => !r.demo).forEach((r) => {
+          const limit = dueLimitOf(r, config);
           const owed = orders.filter((o) => o.restaurantId === r.id).reduce((a, o) => a + dueOf(o), 0);
           const got = setts.filter((x) => x.restaurantId === r.id && x.status !== 'rejected').reduce((a, x) => a + Number(x.amount || 0), 0);
           const left = Math.round((owed - got) * 100) / 100;
@@ -635,7 +642,7 @@ function useCodGuard() {
       } catch (e) { console.warn('cod guard', e); }
     })();
     return () => { on = false; };
-  }, [limit, rests?.length]); // eslint-disable-line
+  }, [limits]); // eslint-disable-line
 }
 
 /* connect a restaurant's bank to the payment gateway (Razorpay Route linked account) */
