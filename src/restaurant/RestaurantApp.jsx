@@ -5,6 +5,7 @@ import PayManual from '../customer/PayManual.jsx';
 import { hi } from '../i18n/index.js';
 import { useMenuPack } from '../lib/menuPack.js';
 import { HideOrderBtn, visibleFor } from '../components/OrderActions.jsx';
+import OrderHistory from '../components/OrderHistory.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, BottomNav, Toggle, Empty, Sheet, Field, useToast, StatusChip, Img, VegMark, Logo, WaBtn } from '../ui.jsx';
@@ -148,20 +149,11 @@ function PayProofs({ o }) {
 }
 
 function PastOrders({ orders }) {
-  const [n, setN] = useState(15);
   if (!orders.length) return null;
-  const list = [...orders].sort((a, b) => b.createdMs - a.createdMs);
   return (
     <details className="setts past-orders" open>
-      <summary className="board-h">{`${t('Past orders')} (${list.length})`}</summary>
-      {list.slice(0, n).map((o) => (
-        <div key={o.id} className="past-row">
-          <div className="grow"><b>#{o.code}</b> <StatusChip s={o.status} /><small className="muted">{fmtDateTime(o.createdMs)} · {o.customerName} · {o.items.map((x) => `${x.qty}× ${x.name}`).join(', ')}</small></div>
-          <b>{rupee(o.total)}</b>
-          <HideOrderBtn o={o} role="restaurant" />
-        </div>
-      ))}
-      {list.length > n && <button className="btn ghost small block" onClick={() => setN(n + 30)}>{t('Show more')}</button>}
+      <summary className="board-h">{`${t('Past orders')} (${orders.length})`}</summary>
+      <OrderHistory orders={orders} extra={(o) => <HideOrderBtn o={o} role="restaurant" />} />
     </details>
   );
 }
@@ -269,6 +261,8 @@ export function OrderCard({ o, showRest, admin }) {
 
 /* what the restaurant owes FoodGaon each week (GST 5% + commission − FoodGaon coupons), paid by UPI */
 // orders paid online through the gateway are already split (FoodGaon's part never reaches the restaurant) → nothing due
+/** dues limit for one shop: its own limit set by the admin, else the default in Settings (0 = never pause) */
+export const dueLimitOf = (rest, config) => Number(rest?.codDueLimit ?? config?.codDueLimit ?? 0) || 0;
 export const dueOf = (o) => (o.duesBy === 'gateway' ? 0 : Math.max(0, Math.round((o.dues ?? (Number(o.total || 0) - Number(o.payable || 0))) * 100) / 100));
 const r2x = (n) => Math.round(n * 100) / 100;
 export function useCycles(orders, setts) {
@@ -294,9 +288,15 @@ function Dues({ orders, rest }) {
   const [utr, setUtr] = useState('');
   const [busy, setBusy] = useState(false);
   if (!cycles) return null;
-  const owing = cycles.filter((c) => !c.current && c.bal > 0);
+  const owing = cycles.filter((c) => c.bal > 0);
   const totalBal = r2x(owing.reduce((a, c) => a + c.bal, 0));
   const cur = cycles.find((c) => c.current);
+  const done = cycles.flatMap((c) => c.orders).filter((o) => o.duesBy !== 'gateway');
+  const gstAll = r2x(done.reduce((a, o) => a + Number(o.gst || 0), 0));
+  const allDues = r2x(cycles.reduce((a, c) => a + c.dues, 0));
+  const paidAll = r2x(cycles.reduce((a, c) => a + c.paid, 0));
+  const lim = dueLimitOf(rest, config);
+  const payAll = () => setPayFor({ key: 'all', bal: totalBal, range: { label: t('All dues') }, parts: owing });
   const record = async () => {
     setBusy(true);
     try {
@@ -310,8 +310,14 @@ function Dues({ orders, rest }) {
     <div className="pad-x">
       <div className="card dues-card">
         <div className="row between"><h4><Icon name="wallet" size={18} /> FoodGaon dues</h4>{totalBal > 0 ? <b className="t-red">{rupee(totalBal)}</b> : <b className="t-green">{t('All clear')} ✓</b>}</div>
-        <p className="tiny muted">Every week (1-7, 8-14, 15-21, 22-28, 29-end) send FoodGaon the GST 5% + commission of delivered orders. Pay by the next day.</p>
+        <p className="tiny muted">{t('Customers pay you directly (cash or your UPI). From delivered orders you owe FoodGaon the 5% food GST + FoodGaon fee. Pay any time.')}</p>
+        <div className="bill small"><span>{t('Food GST 5% (FoodGaon deposits it with the government)')}</span><span>{rupee(gstAll)}</span></div>
+        <div className="bill small"><span>{t('FoodGaon fee (incl. 18% GST)')}</span><span>{rupee(r2x(allDues - gstAll))}</span></div>
+        {paidAll > 0 && <div className="bill small"><span>{t('Already sent')}</span><span>− {rupee(paidAll)}</span></div>}
+        <div className="bill total"><span>{t('Left to pay')}</span><span>{rupee(totalBal)}</span></div>
         {cur && <div className="cycle-now"><span>{`This week (${cur.range.label})`}</span><b>{rupee(cur.dues)}</b><small>{`${cur.orders.length} orders so far`}</small></div>}
+        {lim > 0 && <p className={'tiny ' + (totalBal > lim ? 't-red' : 'muted')}>{`${t('Cash on delivery pauses if dues go above')} ${rupee(lim)} · ${t('now')} ${rupee(totalBal)}`}</p>}
+        {totalBal > 0 && <button className="btn primary block" onClick={payAll}><Icon name="upi" size={16} /> {`${t('Pay all dues')} ${rupee(totalBal)}`}</button>}
       </div>
       {cycles.map((c) => (
         <div key={c.key} className={'card cycle-card' + (c.current ? ' now' : c.bal > 0 ? ' due' : ' ok')}>
@@ -323,7 +329,7 @@ function Dues({ orders, rest }) {
           {c.paid > 0 && <div className="bill small"><span>Sent</span><span>− {rupee(c.paid)}</span></div>}
           <div className="row gap">
             <button className="btn ghost small grow" onClick={() => setView(c)}><Icon name="receipt" size={16} /> Statement / PDF</button>
-            {!c.current && c.bal > 0 && <button className="btn primary small grow" onClick={() => setPayFor(c)}><Icon name="upi" size={16} /> {`Pay ${rupee(c.bal)}`}</button>}
+            {c.bal > 0 && <button className="btn primary small grow" onClick={() => setPayFor(c)}><Icon name="upi" size={16} /> {`Pay ${rupee(c.bal)}`}</button>}
           </div>
         </div>
       ))}
@@ -336,9 +342,12 @@ function Dues({ orders, rest }) {
             label={`FoodGaon · ${hi('Week')} ${payFor.range.label}`}
             sendLabel={hi('Send payment')}
             submit={async (shots) => {
-              const id = newId('settlements');
-              await put('settlements', id, { restaurantId: rest.id, restaurantName: rest.name, cycle: payFor.key, amount: payFor.bal, utr: '', status: 'claimed', proofCount: shots.length, createdMs: Date.now() }, false);
-              await put('settproofs', id, { restaurantId: rest.id, imgs: shots, createdMs: Date.now() }, false);
+              const parts = payFor.parts || [payFor];
+              for (const [i, p] of parts.entries()) {
+                const id = newId('settlements');
+                await put('settlements', id, { restaurantId: rest.id, restaurantName: rest.name, cycle: p.key, amount: p.bal, utr: '', status: 'claimed', proofCount: i ? 0 : shots.length, ...(parts.length > 1 ? { group: payFor.bal } : {}), createdMs: Date.now() }, false);
+                if (!i) await put('settproofs', id, { restaurantId: rest.id, imgs: shots, createdMs: Date.now() }, false);
+              }
               toast(t('Payment sent — FoodGaon will confirm'));
             }}
             cancelFn={() => setPayFor(null)}
