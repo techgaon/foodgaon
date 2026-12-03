@@ -18,13 +18,26 @@ service cloud.firestore {
       return request.auth != null && (!trialEmail() || !realOtp()
         || serverPhone() || request.auth.token.get('phone_number', null) != null);
     }
+    // Google login: verified email of the signed-in user ('' when none)
+    function mail() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true
+        ? request.auth.token.get('email', '').lower() : '';
+    }
+    // super admins (Google email) — keep in step with SUPER_EMAILS in src/lib/fb.js
+    function superMail() { return mail() in ['surajbhanpandey853@gmail.com', 'techgaonai@gmail.com']; }
+    function mailLinked() {
+      return mail() != '' && exists(/databases/$(database)/documents/staffEmail/$(mail()));
+    }
     // Only the OTP server can issue fg_phone. Trial email fallback stops in real mode.
+    // A Google email works as the work number linked to it in staffEmail/{email}.
     function ph() {
       return !signedIn() ? 'none'
         : request.auth.token.get('phone_number', null) != null ? request.auth.token.phone_number
         : serverPhone() ? request.auth.token.fg_phone
-        : !realOtp() && trialEmail()
-          ? '+' + request.auth.token.email.split('@')[0] : 'none';
+        : !realOtp() && trialEmail() ? '+' + request.auth.token.email.split('@')[0]
+        : superMail() ? '+919129203268'
+        : mailLinked() ? get(/databases/$(database)/documents/staffEmail/$(mail())).data.get('phone', 'none')
+        : 'none';
     }
     function staff() { return get(/databases/$(database)/documents/staff/$(ph())).data; }
     function isStaff() { return signedIn() && exists(/databases/$(database)/documents/staff/$(ph())); }
@@ -73,6 +86,14 @@ service cloud.firestore {
       allow update: if (ownsRest(resource.data.get('riderOf', '')) || ownsRest(request.resource.data.get('riderOf', '')))
                     && request.resource.data.get('admin', false) == false && request.resource.data.get('restaurant', '') == ''
                     && resource.data.get('admin', false) == false && resource.data.get('restaurant', '') == '';
+    }
+    // Google email → work number link (owner / rider / admin)
+    match /staffEmail/{email} {
+      allow read: if email == mail() || isAdmin();
+      allow write: if isAdmin();
+      // a restaurant owner may link Gmail IDs of its own delivery boys only
+      allow create, update: if request.resource.data.get('kind', '') == 'rider' && ownsRest(request.resource.data.get('restId', ''));
+      allow delete: if resource.data.get('kind', '') == 'rider' && ownsRest(resource.data.get('restId', ''));
     }
     match /riders/{phone} {
       allow read: if signedIn();
