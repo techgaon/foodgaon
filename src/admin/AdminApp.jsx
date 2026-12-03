@@ -46,7 +46,7 @@ function useHgPack() {
     });
   }, [rests, config?.hgPack]); // eslint-disable-line
 }
-import RestaurantPin from '../components/RestaurantPin.jsx';
+import MailBoxes, { toBoxes } from '../components/MailBoxes.jsx';
 import { linkRestaurant, restaurantPayStatus } from '../lib/gateway.js';
 
 export default function AdminApp() {
@@ -96,7 +96,7 @@ export default function AdminApp() {
 }
 
 /* when the app ships new starter dishes/offers, add the missing ones automatically (never overwrites edits) */
-const SEED_V = 'v6';
+const SEED_V = 'v7';
 /* one-time cleanup before real testing: delete all test orders & their records, remove old staff numbers */
 const CLEAN_V = 'c1';
 function useCleanup() {
@@ -146,8 +146,8 @@ function useAutoSeed() {
       ...ITEMS.filter((i) => haveI.has(i.id)).map((i) => { const cur = items.find((x) => x.id === i.id); const add = {}; if (!cur.gallery) add.gallery = i.gallery; if (!cur.story && i.story) add.story = i.story; return Object.keys(add).length ? ['set', 'items', i.id, add] : null; }).filter(Boolean),
       ...DEMO_OFFER_IDS.map((id) => ['del', 'offers', id]),
       ...BANNERS.filter((b) => b.id === 'b1').map((b) => ['set', 'banners', b.id, b]),
-      ...STAFF.map((x) => ['set', 'staff', x.phone, x]),
-      ['set', 'config', 'app', pick(DEFAULT_CONFIG, ['appName', 'firmName', 'firmAddress', 'supportEmail', 'otpMode', 'gstPct', 'commissionPct', 'commissionGstPct', 'restaurantDeliveryCharge', 'minOrder', 'radiusKm', 'upiName'])],
+      // staff records and admin Settings are never overwritten here (they are edited by the admin)
+      ...OLD_STAFF.flatMap((ph) => [['del', 'staff', ph], ['del', 'riders', ph], ['del', 'riderLoc', ph]]),
     ];
     bulk(ops).then(() => { localStorage.setItem('pp_seed', SEED_V); toast(t('FoodGaon setup updated')); }).catch((e) => console.warn('autoseed', e));
   }, [items, rests]); // eslint-disable-line
@@ -264,7 +264,6 @@ function Restaurants() {
             <div className="row gap">
               <button className="link small" onClick={() => setMenu(r)}>Menu</button>
               <button className="link small" onClick={() => setEdit(r)}>Edit</button>
-              {r.ownerPhone && !r.demo && <RestaurantPin restaurant={r} admin />}
               {r.ownerPhone && <a className="link small" href={tel(r.ownerPhone)}>Call</a>}
               {r.applicationId && <OnlinePayLink r={r} />}
               {r.ownerPhone && <a className="link small wa-link" href={wa(r.ownerPhone, `नमस्ते ${r.ownerName || ''} जी, FoodGaon (TechGaon AI Services) से —`)} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -291,12 +290,12 @@ function RestEditor({ open, r, onClose }) {
   const save = async () => {
     if (!f.name.trim()) { toast(t('Name is required'), 'err'); return; }
     if (f.ownerPhone && !/^\d{10}$/.test(f.ownerPhone)) { toast(t('Enter a valid 10-digit mobile number'), 'err'); return; }
-    const mails = parseMails(f.ownerMailsText ?? (r?.ownerEmails || []).join(', '));
+    const mails = parseMails((f.ownerBox ?? toBoxes(r?.ownerEmails)).filter(Boolean).join(','));
     if (!mails) { toast(t('Enter valid Gmail addresses (up to 3)'), 'err'); return; }
     if (mails.length && !f.ownerPhone) { toast(t('Enter owner mobile first'), 'err'); return; }
     const riderMails = {};
     for (const rd of r?.riders || []) {
-      const l = parseMails(f['rm_' + rd.phone] ?? (rd.emails || (rd.email ? [rd.email] : [])).join(', '));
+      const l = parseMails((f['rm_' + rd.phone] ?? toBoxes(rd.emails || (rd.email ? [rd.email] : []))).filter(Boolean).join(','));
       if (!l) { toast(t('Enter valid Gmail addresses (up to 3)'), 'err'); return; }
       riderMails[rd.phone] = l;
     }
@@ -330,9 +329,11 @@ function RestEditor({ open, r, onClose }) {
         <Field label="Owner mobile" hint="This number logs in to the restaurant panel"><input className="input" inputMode="numeric" maxLength={10} value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label="Owner name"><input className="input" value={f.ownerName} onChange={set('ownerName')} /></Field>
       </div>
-      <Field label="Owner Gmail IDs for login (up to 3)" hint="Separate with comma. Any of these Gmail IDs opens the restaurant panel."><input className="input" type="email" autoComplete="off" placeholder="owner@gmail.com, manager@gmail.com" value={f.ownerMailsText ?? (r?.ownerEmails || []).join(', ')} onChange={set('ownerMailsText')} /></Field>
+      <p className="field-label">{t('Owner Gmail IDs for login (up to 3)')}</p>
+      <MailBoxes value={f.ownerBox ?? toBoxes(r?.ownerEmails)} onChange={(ownerBox) => setF({ ...f, ownerBox })} placeholder="owner@gmail.com" />
       {(r?.riders || []).map((rd) => (
-        <Field key={rd.phone} label={`Delivery partner ${rd.name || ''} (${String(rd.phone).replace('+91', '')}) — Gmail IDs (up to 3)`}><input className="input" type="email" autoComplete="off" placeholder="rider@gmail.com" value={f['rm_' + rd.phone] ?? (rd.emails || (rd.email ? [rd.email] : [])).join(', ')} onChange={set('rm_' + rd.phone)} /></Field>
+        <div key={rd.phone}><p className="field-label" data-notr="">{`Delivery partner ${rd.name || ''} (${String(rd.phone).replace('+91', '')}) — Gmail IDs (up to 3)`}</p>
+        <MailBoxes value={f['rm_' + rd.phone] ?? toBoxes(rd.emails || (rd.email ? [rd.email] : []))} onChange={(v) => setF({ ...f, ['rm_' + rd.phone]: v })} placeholder="rider@gmail.com" /></div>
       ))}
       <div className="row gap">
         <Field label="FSSAI no. (fill when known)"><input className="input" inputMode="numeric" maxLength={14} value={f.fssai} onChange={(e) => setF({ ...f, fssai: e.target.value.replace(/\D/g, '') })} /></Field>
@@ -557,7 +558,7 @@ function SeedCard({ small }) {
   return (
     <div className={'card' + (small ? '' : ' seed')}>
       <h4>Starter menu</h4>
-      <p className="small muted">{`Loads ${RESTAURANTS.length} restaurants (Raju Lassi + ${RESTAURANTS.length - 1} demo), ${ITEMS.length} veg dishes with photos & calories, banners, Rohit as rider. Existing dishes with the same id are updated.`}</p>
+      <p className="small muted">{`Loads ${RESTAURANTS.length} restaurants (${RESTAURANTS.filter((r) => r.demo).length} demo), ${ITEMS.length} veg dishes with photos & calories, banners, Rohit as rider. Existing dishes with the same id are updated.`}</p>
       <button className="btn ghost block" disabled={busy} onClick={() => setAsk(true)}>{busy ? 'Loading…' : 'Load starter menu'}</button>
       <Confirm open={ask} onClose={() => setAsk(false)} title="Load starter menu?" text="This adds/updates the starter restaurants and dishes." okText="Load" onOk={run} />
     </div>
