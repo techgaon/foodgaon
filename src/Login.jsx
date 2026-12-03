@@ -185,7 +185,6 @@ export default function Login({ onClose, startStep = 'phone', startMode = 'login
               <label>Gender<select className="input" value={gender} onChange={e => setGender(e.target.value)}><option value="male">Male</option><option value="female">Female</option><option value="transgender">Transgender</option></select></label>
             </>}
             <button className="btn primary block lg" disabled={busy || phone.length !== 10 || (step === 'details' && name.trim().length < 2)}>{busy ? 'Checking…' : mock ? 'Continue' : 'Get OTP'}</button>
-            {mock && <p className="tiny muted center">Trial login — no SMS will be sent.</p>}
 
             <p className="tiny muted center">By continuing you agree to our Terms & Privacy Policy</p>
           </form>
@@ -195,8 +194,6 @@ export default function Login({ onClose, startStep = 'phone', startMode = 'login
           <form onSubmit={verify} className="login-form">
             <h3>{pinOnly ? 'Enter restaurant PIN' : 'Enter OTP'}</h3>
             <p className="muted small">{mock || pinOnly ? `+91 ${phone}` : `Sent to +91 ${phone}`} · <button type="button" className="link" disabled={busy} onClick={() => { setStep('phone'); setOtp(''); setPinOnly(false); setShowCode(false); }}>Change</button></p>
-            {mock && !pinOnly && phone !== ADMIN_P10 && <div className="mock-otp big"><span>Default OTP: <b data-notr="">{MOCK_OTP}</b></span></div>}
-            {pinOnly && <p className="small muted">Enter the first 4 digits of your registered mobile number as your PIN.</p>}
             <input ref={otpRef} className="otp-input" type={showCode ? 'text' : 'password'} disabled={busy} inputMode="numeric" aria-label={pinOnly ? 'Restaurant PIN' : 'OTP'} autoComplete={pinOnly ? 'current-password' : 'one-time-code'} maxLength={6} value={otp} placeholder={mock ? '••••' : '••••••'}
               onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setOtp(v); }} />
             <button type="button" className="link" aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>{showCode ? 'Hide code' : 'Show code'}</button>
