@@ -214,6 +214,6 @@ export const STAFF = [
 export const PARAG_OLD_IDS = ["parag--rabri", "parag--jalebi", "parag--badam_milk", "parag--lassi", "parag--mango_lassi", "parag--choco_shake", "parag--straw_shake", "parag--cold_coffee", "parag--thandai", "parag--kulfi", "parag--rasmalai", "parag--gulab_jamun", "parag--rasgulla", "parag--barfi", "parag--peda", "parag--pbm", "parag--shahi_paneer", "parag--kadai_paneer", "parag--paneer_tikka", "parag--malai_kofta", "parag--dal_makhani", "parag--naan", "parag--roti", "parag--lachha", "parag--jeera_rice", "parag--veg_biryani", "parag--thali", "parag--chole_bhature", "parag--masala_dosa", "parag--chowmein", "parag--paneer_pakora", "parag--pav_bhaji", "parag--sandwich"];
 
 // staff numbers that no longer work for FoodGaon (removed by the admin's one-time cleanup)
-export const OLD_STAFF = ['+919120799904', '+911234567890', '+911234567891', '+919198427160'];
+export const OLD_STAFF = ['+919120799904', '+911234567890', '+911234567891'];
 // everything (orders, reviews, rider pays, settlements) created before this moment was test data
 export const TEST_DATA_BEFORE = typeof __BUILD_MS__ !== 'undefined' ? __BUILD_MS__ : 0; // the moment this version was built
