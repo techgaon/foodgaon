@@ -6,6 +6,7 @@ import { useRestaurants, useList } from '../lib/data.js';
 import { compressImage, fmtDateTime, rupee } from '../lib/utils.js';
 import { AI_MODELS, prepareAI, isAIAccessError } from '../lib/aiClient.js';
 import { t } from '../i18n/index.js';
+import { useApp } from '../App.jsx';
 
 /* Admin → Restaurants → Tools
    Pick one, several or all restaurants, then: payment ways on/off · customer fees · message · written notice */
@@ -43,12 +44,13 @@ export default function RestTools() {
         <p className="tiny muted">{`${sel.length} ${t('selected')}`}</p>
       </div>
       <div className="seg rt-seg">
-        {[['pay', 'Payments'], ['fee', 'Fees'], ['msg', 'Message'], ['notice', 'Notice']].map(([k, l]) => (
+        {[['pay', 'Payments'], ['fee', 'Fees'], ['dues', 'Dues'], ['msg', 'Message'], ['notice', 'Notice']].map(([k, l]) => (
           <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{t(l)}</button>
         ))}
       </div>
       {mode === 'pay' && <PayCard key={sel.join(',')} chosen={chosen} />}
       {mode === 'fee' && <FeeCard chosen={chosen} />}
+      {mode === 'dues' && <DuesCard key={chosen.map((r) => r.id).join(',')} chosen={chosen} />}
       {(mode === 'msg' || mode === 'notice') && <SendCard key={mode} kind={mode} chosen={chosen} />}
       <SentList />
     </div>
@@ -58,7 +60,8 @@ export default function RestTools() {
 function summary(r) {
   const off = PAY_WAYS.filter(([k]) => r.payOff?.[k]).map(([, l]) => l);
   const fee = [r.custDeliveryFee > 0 && `delivery ${rupee(r.custDeliveryFee)}`, r.platformFee > 0 && `platform ${rupee(r.platformFee)}`].filter(Boolean);
-  return [fee.length ? fee.join(' · ') : 'no customer fees', off.length ? `off: ${off.join(', ')}` : 'all payments on'].join(' · ');
+  const lim = r.codDueLimit == null ? 'dues limit: default' : `dues limit ${rupee(r.codDueLimit)}`;
+  return [fee.length ? fee.join(' · ') : 'no customer fees', off.length ? `off: ${off.join(', ')}` : 'all payments on', lim].join(' · ');
 }
 
 const need = (chosen, toast) => { if (!chosen.length) { toast(t('Choose at least one restaurant'), 'err'); return false; } return true; };
@@ -88,6 +91,36 @@ function PayCard({ chosen }) {
       ))}
       <p className="tiny muted">{t('A way switched off in Settings stays off everywhere. Here you can switch it off for only these restaurants.')}</p>
       <button className="btn primary block" disabled={busy} onClick={save}>{busy ? t('Saving…') : `${t('Save for')} ${chosen.length || ''}`}</button>
+    </div>
+  );
+}
+
+function DuesCard({ chosen }) {
+  const toast = useToast();
+  const { config } = useApp();
+  const one = chosen.length === 1 ? chosen[0] : null;
+  const [v, setV] = useState(one && one.codDueLimit != null ? String(one.codDueLimit) : '');
+  const [busy, setBusy] = useState(false);
+  const save = async (useDefault) => {
+    if (!need(chosen, toast)) return;
+    if (!useDefault && v === '') { toast(t('Enter an amount, or use the default'), 'err'); return; }
+    setBusy(true);
+    try {
+      await bulk(chosen.map((r) => ['update', 'restaurants', r.id, { codDueLimit: useDefault ? null : Number(v) || 0 }]));
+      if (useDefault) setV('');
+      toast(`${t('Saved for')} ${chosen.length} ${t('restaurants')}`);
+    } catch { toast(t('Could not save'), 'err'); }
+    setBusy(false);
+  };
+  return (
+    <div className="card">
+      <h4><Icon name="wallet" size={18} /> {t('Dues limit for the chosen restaurants')}</h4>
+      <p className="tiny muted">{`${t('When a shop owes FoodGaon more than this, its cash on delivery pauses until it pays.')} ${t('Default in Settings')}: ${Number(config.codDueLimit) > 0 ? rupee(config.codDueLimit) : t('never pause')}`}</p>
+      <Field label="Dues limit ₹ (0 = never pause)"><input className="input" inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} placeholder={String(config.codDueLimit ?? 0)} /></Field>
+      <div className="row gap">
+        <button className="btn primary grow" disabled={busy} onClick={() => save(false)}>{`${t('Save for')} ${chosen.length || ''}`}</button>
+        <button className="btn ghost grow" disabled={busy} onClick={() => save(true)}>{t('Use default')}</button>
+      </div>
     </div>
   );
 }
