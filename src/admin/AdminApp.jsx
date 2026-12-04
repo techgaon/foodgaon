@@ -233,6 +233,7 @@ function Reports() {
 }
 
 function Restaurants() {
+  const { openRestPanel } = useApp();
   const rests = useRestaurants() || [];
   const items = useItems() || [];
   const [edit, setEdit] = useState(null);
@@ -269,6 +270,7 @@ function Restaurants() {
             <div className="row gap">
               <button className="link small" onClick={() => setMenu(r)}>Menu</button>
               <button className="link small" onClick={() => setEdit(r)}>Edit</button>
+              <button className="link small" onClick={() => openRestPanel(r.id)}>{t('Open panel')}</button>
               {r.ownerPhone && <a className="link small" href={tel(r.ownerPhone)}>Call</a>}
               {r.applicationId && <OnlinePayLink r={r} />}
               {r.ownerPhone && <a className="link small wa-link" href={wa(r.ownerPhone, `नमस्ते ${r.ownerName || ''} जी, FoodGaon (TechGaon AI Services) से —`)} target="_blank" rel="noreferrer">WhatsApp</a>}

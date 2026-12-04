@@ -74,12 +74,14 @@ export default function App() {
   const logout = async () => { LS.del('pp_role'); setRoleState(null); await fullSignOut(); location.reload(); };
   const activeRole = !user ? 'customer' : roles.includes(role) ? role : roles.length > 1 ? null : roles[0];
 
-  const value = { user, profile, phone, staff, config, roles, role: activeRole, setRole, logout, askLogin: () => setLoginOpen(true) };
+  const [viewRest, setViewRest] = useState(null); // admin: restaurant panel opened as that shop
+  const value = { user, profile, phone, staff, config, roles, role: activeRole, setRole, logout, askLogin: () => setLoginOpen(true),
+    viewRest: activeRole === 'admin' ? viewRest : null, openRestPanel: (id) => { setViewRest(id || null); window.scrollTo(0, 0); } };
 
   let body;
   if (splash || user === undefined || (user && !staffReady)) body = <Splash />;
   else if (user && !activeRole) body = <RoleChooser roles={roles} onPick={setRole} onLogout={logout} />;
-  else if (activeRole === 'admin') body = <AdminApp />;
+  else if (activeRole === 'admin') body = viewRest ? <RestaurantApp /> : <AdminApp />;
   else if (activeRole === 'restaurant') body = <RestaurantApp />;
   else if (activeRole === 'rider') body = <RiderApp />;
   else body = <CustomerApp />;

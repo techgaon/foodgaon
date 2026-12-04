@@ -49,8 +49,8 @@ export function useNewOrderAlert(orders, title = 'New order!') {
 }
 
 export default function RestaurantApp() {
-  const { staff, logout } = useApp();
-  const restId = staff?.restaurant;
+  const { staff, logout, viewRest, openRestPanel } = useApp();
+  const restId = viewRest || staff?.restaurant;
   const allRests = useRestaurants();
   const rest = (allRests || []).find((r) => r.id === restId);
   useMenuPack(allRests, (rid) => rid === restId);
@@ -74,14 +74,15 @@ export default function RestaurantApp() {
         <div className="ph-row">
           <Logo size={34} />
           <div className="grow"><b data-notr="">{rest.name}</b><small>Restaurant panel</small></div>
-          <RoleSwitchButton />
-          <button className="icon-btn light" onClick={logout} aria-label="Log out"><Icon name="logout" /></button>
+          {viewRest ? <button className="btn small light" onClick={() => openRestPanel(null)}>{t('Back to admin')}</button> : <><RoleSwitchButton />
+          <button className="icon-btn light" onClick={logout} aria-label="Log out"><Icon name="logout" /></button></>}
         </div>
         <div className={'open-switch' + (rest.open !== false ? ' on' : '')}>
           <span><b>{rest.open !== false ? 'Accepting orders' : 'Closed'}</b><small>{rest.open !== false ? 'Customers can order now' : 'Customers cannot order'}</small></span>
           <Toggle on={rest.open !== false} onChange={toggleOpen} label="Open / closed" />
         </div>
       </header>
+      {viewRest && <div className="pad-x"><div className="alert alert-amber row gap" style={{ alignItems: 'center' }}><span className="grow">{t('Admin view')}: <b data-notr="">{rest.name}</b> — {t('you have full access to this restaurant panel.')}</span><button className="btn small" onClick={() => openRestPanel(null)}>{t('Back to admin')}</button></div></div>}
       <RestInbox rest={rest} />
       {rest.menuEstimated && <div className="pad-x"><div className="alert alert-amber">{t('Your menu was added by FoodGaon with estimated prices. Please check every dish and price in the Menu tab.')} <button className="link small" onClick={() => patch('restaurants', rest.id, { menuEstimated: false }).then(() => toast(t('Thank you'))).catch(() => toast(t('Could not save'), 'err'))}>{t('Prices checked ✓')}</button></div></div>}
       <div className="page-anim" key={tab}>

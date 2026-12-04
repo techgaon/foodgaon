@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { Icon, Confirm, useToast } from '../ui.jsx';
 import { patch, remove, bulk, getList } from '../lib/fb.js';
 import { t } from '../i18n/index.js';
+import { useApp } from '../App.jsx';
 
-/** Customer / rider: remove the order from their own list.
- *  Restaurant / admin: delete the order permanently (with its review). */
+/** Customer / rider / restaurant: hide the order from their own list (FoodGaon dues stay safe).
+ *  Only the admin can delete an order permanently (with its review). */
 export function HideOrderBtn({ o, role, small = true }) {
   const toast = useToast();
   const [ask, setAsk] = useState(false);
-  const admin = role === 'admin' || role === 'restaurant'; // these two delete for good
+  const { viewRest } = useApp() || {};
+  if (role === 'restaurant' && viewRest) role = 'admin'; // admin opened this shop's panel
+  const admin = role === 'admin'; // only the admin deletes for good
   const ok = async () => {
     try {
       if (admin) { await remove('orders', o.id); remove('reviews', o.id).catch(() => {}); }
