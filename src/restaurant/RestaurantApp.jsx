@@ -293,7 +293,8 @@ function Dues({ orders, rest }) {
   const totalBal = r2x(owing.reduce((a, c) => a + c.bal, 0));
   const cur = cycles.find((c) => c.current);
   const done = cycles.flatMap((c) => c.orders).filter((o) => o.duesBy !== 'gateway');
-  const gstAll = r2x(done.reduce((a, o) => a + Number(o.gst || 0), 0));
+  const gstToFg = (o) => (o.duesMode === 'commission' ? 0 : Number(o.gst || 0));
+  const gstAll = r2x(done.reduce((a, o) => a + gstToFg(o), 0));
   const allDues = r2x(cycles.reduce((a, c) => a + c.dues, 0));
   const paidAll = r2x(cycles.reduce((a, c) => a + c.paid, 0));
   const lim = dueLimitOf(rest, config);
@@ -311,8 +312,8 @@ function Dues({ orders, rest }) {
     <div className="pad-x">
       <div className="card dues-card">
         <div className="row between"><h4><Icon name="wallet" size={18} /> FoodGaon dues</h4>{totalBal > 0 ? <b className="t-red">{rupee(totalBal)}</b> : <b className="t-green">{t('All clear')} ✓</b>}</div>
-        <p className="tiny muted">{t('Customers pay you directly (cash or your UPI). From delivered orders you owe FoodGaon the 5% food GST + FoodGaon fee. Pay any time.')}</p>
-        <div className="bill small"><span>{t('Food GST 5% (FoodGaon deposits it with the government)')}</span><span>{rupee(gstAll)}</span></div>
+        <p className="tiny muted">{config.duesMode === 'commission' ? t('Customers pay you directly (cash or your UPI). From delivered orders you owe FoodGaon only the FoodGaon fee. Pay any time.') : t('Customers pay you directly (cash or your UPI). From delivered orders you owe FoodGaon the 5% food GST + FoodGaon fee. Pay any time.')}</p>
+        {gstAll > 0 && <div className="bill small"><span>{t('Food GST 5% (FoodGaon deposits it with the government)')}</span><span>{rupee(gstAll)}</span></div>}
         <div className="bill small"><span>{t('FoodGaon fee (incl. 18% GST)')}</span><span>{rupee(r2x(allDues - gstAll))}</span></div>
         {paidAll > 0 && <div className="bill small"><span>{t('Already sent')}</span><span>− {rupee(paidAll)}</span></div>}
         <div className="bill total"><span>{t('Left to pay')}</span><span>{rupee(totalBal)}</span></div>
@@ -374,7 +375,7 @@ export function Earnings({ orders, title }) {
         <div className="mg big"><small>Sales (incl. GST)</small><b>{rupee(sum('total'))}</b><span>{`${list.length} orders delivered`}</span></div>
         {sum('discount') > 0 && <div className="mg"><small>Your coupon discounts</small><b className="t-red">− {rupee(list.filter((o) => o.discountBy === 'restaurant').reduce((a, o) => a + Number(o.discount || 0), 0))}</b></div>}
         <div className="mg"><small>FoodGaon fee</small><b className="t-red">− {rupee(sum('commission'))}</b></div>
-        <div className="mg"><small>GST 5% (to FoodGaon)</small><b className="t-red">− {rupee(sum('gst'))}</b></div>
+        {list.some((o) => o.duesMode !== 'commission') && <div className="mg"><small>GST 5% (to FoodGaon)</small><b className="t-red">− {rupee(list.reduce((a, o) => a + (o.duesMode === 'commission' ? 0 : Number(o.gst || 0)), 0))}</b></div>}
         <div className="mg big green"><small>Your earning</small><b>{rupee(sum('payable'))}</b></div>
       </div>
       <div className="card">

@@ -106,8 +106,10 @@ export function billFor({ itemTotal, discount = 0, discountBy = '', rest = {}, c
   const commission = gstExtra ? r2(base + (base * cgPct) / 100) : base;
   const commissionGst = gstExtra ? r2(commission - base) : r2((commission * cgPct) / (100 + cgPct));
   const fgCoupon = discountBy === 'admin' ? disc : 0; // FoodGaon gives this back to the restaurant
-  const dues = r2(gst + commission + platformFee - fgCoupon);
-  return { gstPct, commissionPct: pct, commissionGstExtra: gstExtra, taxable, gst, cgst: r2(gst / 2), sgst: r2(gst - r2(gst / 2)), deliveryFee, platformFee, total, commission, commissionGst, fgCoupon, dues, payable: r2(total - dues), discount: disc, gstIncluded: incl, food };
+  // what the restaurant owes FoodGaon: "gst_commission" (food GST + fee, default) or "commission" (fee only) — set by admin
+  const duesMode = (rest.duesMode || config.duesMode) === 'commission' ? 'commission' : 'gst_commission';
+  const dues = r2((duesMode === 'commission' ? 0 : gst) + commission + platformFee - fgCoupon);
+  return { duesMode, gstPct, commissionPct: pct, commissionGstExtra: gstExtra, taxable, gst, cgst: r2(gst / 2), sgst: r2(gst - r2(gst / 2)), deliveryFee, platformFee, total, commission, commissionGst, fgCoupon, dues, payable: r2(total - dues), discount: disc, gstIncluded: incl, food };
 }
 
 /** weekly settlement cycle: 1-7, 8-14, 15-21, 22-28, 29-end → '2026-11-W1' */
@@ -139,7 +141,7 @@ export async function placeOrder({ user, customerName, rest, config, cartData, a
     itemTotal, discount: b.discount, offerCode: b.discount ? offer.code : '', discountBy, kcal,
     taxable: b.taxable, gstPct: b.gstPct, gst: b.gst, gstIncluded: b.gstIncluded, deliveryFee: b.deliveryFee, platformFee: b.platformFee, total: b.total,
     commissionPct: b.commissionPct, commissionGstExtra: b.commissionGstExtra, commission: b.commission, commissionGst: b.commissionGst, fgCoupon: b.fgCoupon,
-    dues: b.dues, restDelivery: 0, payable: b.payable,
+    dues: b.dues, duesMode: b.duesMode, restDelivery: 0, payable: b.payable,
     firmName: config.firmName || 'TechGaon AI Services', firmGstin: config.gstin || '',
     ...(payment === 'upi_live' ? { directMerchant: merchantFor(rest) } : {}),
     payment, paid: false, paymentClaim: '', note: note || '',

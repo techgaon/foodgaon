@@ -214,7 +214,7 @@ function Reports() {
   const rows = rests.map((r) => {
     const l = del.filter((o) => o.restaurantId === r.id);
     const s = (k) => l.reduce((a, o) => a + Number(o[k] || 0), 0);
-    return { r, n: l.length, sales: s('itemTotal'), disc: s('discount'), com: s('commission'), dc: s('restDelivery'), pay: s('payable') };
+    return { r, n: l.length, sales: s('itemTotal'), disc: s('discount'), com: s('commission'), dc: s('restDelivery'), pay: s('dues') };
   });
   return (
     <div className="card">
@@ -223,7 +223,7 @@ function Reports() {
       {!orders ? <p className="muted small">Loading…</p> : (
         <div className="table-wrap">
           <table className="tbl">
-            <thead><tr><th>Restaurant</th><th>Orders</th><th>Sales</th><th>Discount</th><th>Fee</th><th>Delivery</th><th>Pay to shop</th></tr></thead>
+            <thead><tr><th>Restaurant</th><th>Orders</th><th>Sales</th><th>Discount</th><th>Fee</th><th>Delivery</th><th>FoodGaon dues</th></tr></thead>
             <tbody>{rows.map((x) => <tr key={x.r.id}><td data-notr="">{x.r.name}</td><td>{x.n}</td><td>{rupee(x.sales)}</td><td>{rupee(x.disc)}</td><td>{rupee(x.com)}</td><td>{rupee(x.dc)}</td><td><b>{rupee(x.pay)}</b></td></tr>)}</tbody>
           </table>
         </div>
@@ -403,7 +403,7 @@ function Settings() {
   const save = async () => {
     try {
       await put('config', 'app', {
-        commissionPct: Number(f.commissionPct) || 0, commissionGstExtra: !!f.commissionGstExtra, codDueLimit: Number(f.codDueLimit) || 0, codRefuseLimit: Number(f.codRefuseLimit) || 0, qualityAlertAt: Number(f.qualityAlertAt) || 3, customerDeliveryFee: Number(f.customerDeliveryFee) || 0, restaurantDeliveryCharge: Number(f.restaurantDeliveryCharge) || 0,
+        commissionPct: Number(f.commissionPct) || 0, commissionGstExtra: !!f.commissionGstExtra, duesMode: f.duesMode === 'commission' ? 'commission' : 'gst_commission', codDueLimit: Number(f.codDueLimit) || 0, codRefuseLimit: Number(f.codRefuseLimit) || 0, qualityAlertAt: Number(f.qualityAlertAt) || 3, customerDeliveryFee: Number(f.customerDeliveryFee) || 0, restaurantDeliveryCharge: Number(f.restaurantDeliveryCharge) || 0,
         gstPct: Number(f.gstPct) || 0, radiusKm: Number(f.radiusKm) || 0, otpMode: f.otpMode === 'real' ? 'real' : 'mock', otpApi: (f.otpApi || '').trim(),
         firmName: (f.firmName || '').trim(), firmAddress: (f.firmAddress || '').trim(), gstin: (f.gstin || '').trim().toUpperCase(), supportEmail: (f.supportEmail || '').trim(),
         minOrder: Number(f.minOrder) || 0, supportPhone: (f.supportPhone || '').trim(), upiNowEnabled: f.upiNowEnabled !== false, upiLiveEnabled: f.upiLiveEnabled !== false, platformFee: Number(f.platformFee) || 0,
@@ -430,6 +430,12 @@ function Settings() {
           <Field label="GST on food %" hint="Added on customer bill"><input className="input" inputMode="decimal" value={f.gstPct ?? 5} onChange={set('gstPct')} /></Field>
         </div>
         <label className="check-row"><input type="checkbox" checked={!!f.commissionGstExtra} onChange={(e) => setF({ ...f, commissionGstExtra: e.target.checked })} /> {t('Fee + GST (GST charged extra on the fee)')}</label>
+        <Field label={t('Restaurant dues show / collect')} hint={t('Applies to new orders. Customers always pay the restaurant directly.')}>
+          <div className="seg">
+            <button type="button" className={f.duesMode !== 'commission' ? 'on' : ''} onClick={() => setF({ ...f, duesMode: 'gst_commission' })}>{t('GST + commission')}</button>
+            <button type="button" className={f.duesMode === 'commission' ? 'on' : ''} onClick={() => setF({ ...f, duesMode: 'commission' })}>{t('Only commission')}</button>
+          </div>
+        </Field>
         <p className="tiny muted">{`₹100 order → ${t('restaurant gets')} ₹${Math.round((100 - (Number(f.commissionPct) || 0) * (f.commissionGstExtra ? 1.18 : 1)) * 100) / 100} ${t('(before 5% food GST)')}`}</p>
         <div className="row gap">
           <Field label="Delivery area km" hint="Default for restaurants"><input className="input" inputMode="decimal" value={f.radiusKm ?? 5} onChange={set('radiusKm')} /></Field>
