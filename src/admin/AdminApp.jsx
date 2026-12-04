@@ -19,6 +19,7 @@ import { DocSheet, GstReport } from '../components/Docs.jsx';
 import { UpiEditor } from '../components/Pay.jsx';
 import { dueOf, dueLimitOf } from '../restaurant/RestaurantApp.jsx';
 import OrderHistory from '../components/OrderHistory.jsx';
+import { HideOrderBtn } from '../components/OrderActions.jsx';
 import { t } from '../i18n/index.js';
 import Applications, { usePartnerApps } from './Applications.jsx';
 import RestTools from './RestTools.jsx';
@@ -197,7 +198,7 @@ function LiveOrders({ orders }) {
   return (
     <div className="pad-x">
       <div className="seg"><button className={show === 'live' ? 'on' : ''} onClick={() => setShow('live')}>Live</button><button className={show === 'done' ? 'on' : ''} onClick={() => setShow('done')}>Completed (2 days)</button><button className={show === 'all' ? 'on' : ''} onClick={() => setShow('all')}>{t('All old orders')}</button></div>
-      {show === 'all' ? <div className="card"><OrderHistory orders={all} showRest /></div> : <>
+      {show === 'all' ? <div className="card"><OrderHistory orders={all} showRest admin extra={(o) => <HideOrderBtn o={o} role="admin" />} /></div> : <>
         {!list.length && <Empty icon="receipt" title="No orders here" />}
         {list.map((o) => <OrderCard key={o.id} o={o} riders={config.riders || []} showRest admin />)}
       </>}
