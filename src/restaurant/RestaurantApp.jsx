@@ -394,6 +394,12 @@ function ShopSettings({ rest }) {
   const [f, setF] = useState({ tagline: rest.tagline || '', address: rest.address || '', prepMins: rest.prepMins || 20, ownerPhone: rest.ownerPhone || '', fssai: rest.fssai || '', gstin: rest.gstin || '', radiusKm: rest.radiusKm ?? 5, minOrder: rest.minOrder ?? 50, deliverySlabs: editableDeliverySlabs(rest), openTime: rest.openTime || '', closeTime: rest.closeTime || '', priceInclGst: rest.priceInclGst !== false });
   const [busy, setBusy] = useState(false);
   const save = async (extra = {}) => {
+    // tidy distance slabs: drop empty rows, sort, keep inside the delivery radius, last slab always ends at the radius
+    const R = Number(f.radiusKm);
+    let sl = f.deliverySlabs.filter((x) => String(x.upToKm).trim() !== '' || String(x.minOrder).trim() !== '').map((x) => ({ upToKm: Number(x.upToKm), minOrder: x.minOrder === '' ? '' : Number(x.minOrder) }))
+      .sort((a, b) => a.upToKm - b.upToKm);
+    if (R > 0 && sl.length) { sl = sl.filter((x, i) => x.upToKm < R || i === sl.findIndex((y) => y.upToKm >= R)); sl[sl.length - 1] = { ...sl[sl.length - 1], upToKm: R }; }
+    f.deliverySlabs = sl; setF({ ...f, deliverySlabs: sl });
     if (![f.prepMins, f.radiusKm, f.minOrder, ...f.deliverySlabs.flatMap(s => [s.upToKm, s.minOrder])].every((v) => v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) || Number(f.prepMins) < 5 || Number(f.radiusKm) <= 0 || !validSlabs(f.deliverySlabs, f.radiusKm)) { toast(t('Check settings: cooking time is at least 5 minutes; distance limits must increase and end at your delivery radius.'), 'err'); return; }
     setBusy(true);
     try { await patch('restaurants', rest.id, { ...f, deliverySlabs: f.deliverySlabs.map(s => ({ upToKm: Number(s.upToKm), minOrder: Number(s.minOrder) })), prepMins: Number(f.prepMins) || 20, radiusKm: Number(f.radiusKm), minOrder: Number(f.minOrder) || 0, fssai: f.fssai.trim(), gstin: f.gstin.trim().toUpperCase(), ...extra }); toast(t('Saved')); } catch { toast(t('Could not save'), 'err'); }

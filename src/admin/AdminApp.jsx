@@ -140,10 +140,13 @@ function useAutoSeed() {
       // v4: FoodGaon — real restaurants get owner numbers, own riders, FSSAI/GST fields, 5 km radius, ₹50 minimum
       ...RESTAURANTS.filter((r) => haveR.has(r.id) && !r.demo).map((r) => {
         const cur = rests.find((x) => x.id === r.id) || {};
-        const add = pick(r, ['ownerPhone', 'ownerName', 'riders', 'radiusKm', 'minOrder', 'riderRate', 'selfDelivery']);
+        // only fill fields that are still missing — never overwrite what the restaurant/admin already set
+        // (earlier this reset distance, minimum order, owner and riders on every new admin device)
+        const add = pick(r, ['ownerPhone', 'ownerName', 'riders', 'radiusKm', 'minOrder', 'riderRate', 'selfDelivery'].filter((k) => cur[k] === undefined));
         if (cur.fssai === undefined) add.fssai = ''; if (cur.gstin === undefined) add.gstin = '';
+        if (!Object.keys(add).length) return null;
         return ['set', 'restaurants', r.id, add];
-      }),
+      }).filter(Boolean),
       ...ITEMS.filter((i) => !haveI.has(i.id)).map((i) => ['set', 'items', i.id, i]),
       ...ITEMS.filter((i) => haveI.has(i.id)).map((i) => { const cur = items.find((x) => x.id === i.id); const add = {}; if (!cur.gallery) add.gallery = i.gallery; if (!cur.story && i.story) add.story = i.story; return Object.keys(add).length ? ['set', 'items', i.id, add] : null; }).filter(Boolean),
       ...DEMO_OFFER_IDS.map((id) => ['del', 'offers', id]),
