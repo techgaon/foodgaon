@@ -394,15 +394,20 @@ function ShopSettings({ rest }) {
   const [f, setF] = useState({ tagline: rest.tagline || '', address: rest.address || '', prepMins: rest.prepMins || 20, ownerPhone: rest.ownerPhone || '', fssai: rest.fssai || '', gstin: rest.gstin || '', radiusKm: rest.radiusKm ?? 5, minOrder: rest.minOrder ?? 50, deliverySlabs: editableDeliverySlabs(rest), openTime: rest.openTime || '', closeTime: rest.closeTime || '', priceInclGst: rest.priceInclGst !== false });
   const [busy, setBusy] = useState(false);
   const save = async (extra = {}) => {
-    // tidy distance slabs: drop empty rows, sort, keep inside the delivery radius, last slab always ends at the radius
-    const R = Number(f.radiusKm);
-    let sl = f.deliverySlabs.filter((x) => String(x.upToKm).trim() !== '' || String(x.minOrder).trim() !== '').map((x) => ({ upToKm: Number(x.upToKm), minOrder: x.minOrder === '' ? '' : Number(x.minOrder) }))
-      .sort((a, b) => a.upToKm - b.upToKm);
-    if (R > 0 && sl.length) { sl = sl.filter((x, i) => x.upToKm < R || i === sl.findIndex((y) => y.upToKm >= R)); sl[sl.length - 1] = { ...sl[sl.length - 1], upToKm: R }; }
-    f.deliverySlabs = sl; setF({ ...f, deliverySlabs: sl });
-    if (![f.prepMins, f.radiusKm, f.minOrder, ...f.deliverySlabs.flatMap(s => [s.upToKm, s.minOrder])].every((v) => v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) || Number(f.prepMins) < 5 || Number(f.radiusKm) <= 0 || !validSlabs(f.deliverySlabs, f.radiusKm)) { toast(t('Check settings: cooking time is at least 5 minutes; distance limits must increase and end at your delivery radius.'), 'err'); return; }
+    // distance slabs decide everything: delivery area = last slab's km, general minimum = first slab's amount
+    const num = (v) => (String(v ?? '').trim() === '' ? NaN : Number(v));
+    let sl = f.deliverySlabs.map((x) => ({ upToKm: num(x.upToKm), minOrder: num(x.minOrder) }))
+      .filter((x) => Number.isFinite(x.upToKm) && x.upToKm > 0)
+      .map((x) => ({ upToKm: x.upToKm, minOrder: Number.isFinite(x.minOrder) && x.minOrder >= 0 ? x.minOrder : 0 }))
+      .sort((a, b) => a.upToKm - b.upToKm)
+      .filter((x, i, arr) => !i || x.upToKm > arr[i - 1].upToKm);
+    const R = sl.length ? sl[sl.length - 1].upToKm : (num(f.radiusKm) > 0 ? num(f.radiusKm) : Number(rest.radiusKm) || 5);
+    const base = sl.length ? sl[0].minOrder : (num(f.minOrder) >= 0 ? num(f.minOrder) : 0);
+    const prep = num(f.prepMins) >= 5 ? num(f.prepMins) : 20;
+    Object.assign(f, { deliverySlabs: sl, radiusKm: R, minOrder: base, prepMins: prep });
+    setF({ ...f });
     setBusy(true);
-    try { await patch('restaurants', rest.id, { ...f, deliverySlabs: f.deliverySlabs.map(s => ({ upToKm: Number(s.upToKm), minOrder: Number(s.minOrder) })), prepMins: Number(f.prepMins) || 20, radiusKm: Number(f.radiusKm), minOrder: Number(f.minOrder) || 0, fssai: f.fssai.trim(), gstin: f.gstin.trim().toUpperCase(), ...extra }); toast(t('Saved')); } catch { toast(t('Could not save'), 'err'); }
+    try { await patch('restaurants', rest.id, { ...f, deliverySlabs: f.deliverySlabs.map(s => ({ upToKm: Number(s.upToKm), minOrder: Number(s.minOrder) })), prepMins: Number(f.prepMins) || 20, radiusKm: R, minOrder: base, fssai: f.fssai.trim(), gstin: f.gstin.trim().toUpperCase(), ...extra }); toast(t('Saved')); } catch { toast(t('Could not save'), 'err'); }
     setBusy(false);
   };
   const gps = async () => { try { const p = await getPosition(); await save({ lat: p.lat, lng: p.lng }); } catch (e) { toast(t(e.message), 'err'); } };
@@ -423,10 +428,12 @@ function ShopSettings({ rest }) {
           <Field label="FSSAI licence no."><input className="input" inputMode="numeric" maxLength={14} value={f.fssai} onChange={(e) => setF({ ...f, fssai: e.target.value.replace(/\D/g, '') })} data-notr="" /></Field>
           <Field label="GSTIN"><input className="input" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} data-notr="" /></Field>
         </div>
+        {!f.deliverySlabs.length ? (
         <div className="row gap">
           <Field label="Delivery area (km)"><input className="input" inputMode="decimal" value={f.radiusKm} onChange={(e) => setF({ ...f, radiusKm: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
           <Field label="Minimum order ₹"><input className="input" inputMode="numeric" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value.replace(/\D/g, '') })} /></Field>
         </div>
+        ) : <p className="tiny muted">{`${t('Delivery area')}: ${Math.max(...f.deliverySlabs.map((x) => Number(x.upToKm) || 0))} km · ${t('set by your last distance slab')}`}</p>}
         <p className="field-label">Minimum order by delivery distance</p>
         {f.deliverySlabs.map((slab, index) => <div className="row gap" key={index}>
           <Field label={`${index ? f.deliverySlabs[index - 1].upToKm : 0} km to (km)`}><input className="input" inputMode="decimal" value={slab.upToKm} onChange={e => setF({ ...f, deliverySlabs: f.deliverySlabs.map((s, i) => i === index ? { ...s, upToKm: e.target.value.replace(/[^0-9.]/g, '') } : s) })} /></Field>
@@ -434,7 +441,7 @@ function ShopSettings({ rest }) {
           <button className="icon-btn" aria-label="Remove distance slab" onClick={() => setF({ ...f, deliverySlabs: f.deliverySlabs.filter((_, i) => i !== index) })}><Icon name="trash" size={16} /></button>
         </div>)}
         <button className="btn ghost block" disabled={f.deliverySlabs.length >= 8} onClick={() => setF({ ...f, deliverySlabs: [...f.deliverySlabs, { upToKm: '', minOrder: '' }] })}>Add distance slab</button>
-        <p className="tiny muted">Example: up to 5 km ₹149, over 5 to 10 km ₹299, over 10 to 20 km ₹1000. Set delivery area to 20 km. Limits must increase; the last limit must match your delivery area. With no slabs, the general minimum order applies.</p>
+        <p className="tiny muted">{t('Example: up to 3 km ₹150, 3 to 5 km ₹300, 5 to 7 km ₹700. The last km is your delivery area. Empty rows are ignored; rows are sorted on Save.')}</p>
         <div className="gst-mode">
           <p className="small"><b>{t('Menu prices are…')}</b></p>
           <div className="seg">
