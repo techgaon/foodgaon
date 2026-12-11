@@ -37,7 +37,7 @@ export default function PayDirect({ order, merchant, onDone, onClose, autoOpen =
   useEffect(() => {
     const returned = () => {
       if (document.hidden) { if (launched.current) hidden.current = true; return; }
-      if (!isNative && launched.current && hidden.current) { launched.current = false; setState('confirm'); setAuto(5); }
+      if (!isNative && launched.current && hidden.current) { launched.current = false; setState('confirm'); }
     };
     document.addEventListener('visibilitychange', returned);
     return () => document.removeEventListener('visibilitychange', returned);
@@ -65,7 +65,7 @@ export default function PayDirect({ order, merchant, onDone, onClose, autoOpen =
     if (reply.status === 'SUCCESS') { await submit(reply); return; }
     if (reply.status === 'WEB') { result.current = { status: 'CUSTOMER_CONFIRMED' }; setState('confirm'); return; }
     setState('confirm');
-    if (['SUBMITTED', 'UNKNOWN', 'PENDING'].includes(reply.status)) setAuto(5); // app did not say failed → place by itself
+    // only SUCCESS places the order by itself
     setMessage(reply.status === 'NOAPP' ? 'UPI ऐप नहीं खुला। फ़ोन में UPI ऐप उपलब्ध होना चाहिए।' : `UPI स्थिति: ${reply.status}। पहले अपने UPI ऐप में रकम कटने की स्थिति जाँचें। भुगतान नहीं हुआ हो तो नीचे के दूसरे तरीके आज़माएँ।`);
   };
   const saveQr = async () => {
