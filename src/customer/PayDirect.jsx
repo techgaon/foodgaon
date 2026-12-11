@@ -26,11 +26,18 @@ export default function PayDirect({ order, merchant, onDone, onClose, autoOpen =
   useEffect(() => { if (autoOpen && !autoStarted.current) { autoStarted.current = true; pay(); } }, []); // eslint-disable-line
   const result = useRef({ status: 'CUSTOMER_CONFIRMED' });
   const [utr, setUtr] = useState('');
+  // back from the UPI app → place the order by itself after a short countdown (customer can stop it if payment failed)
+  const [auto, setAuto] = useState(0);
+  useEffect(() => {
+    if (auto <= 0 || state !== 'confirm') return undefined;
+    const tm = setTimeout(() => { if (auto === 1) submit({ ...result.current, status: result.current.status === 'WEB' ? 'CUSTOMER_RETURNED' : result.current.status, utr }); setAuto(auto - 1); }, 1000);
+    return () => clearTimeout(tm);
+  }, [auto, state]); // eslint-disable-line
   const link = directUpiLink(merchant, order.amount, order.id);
   useEffect(() => {
     const returned = () => {
       if (document.hidden) { if (launched.current) hidden.current = true; return; }
-      if (!isNative && launched.current && hidden.current) setState('confirm');
+      if (!isNative && launched.current && hidden.current) { launched.current = false; setState('confirm'); setAuto(5); }
     };
     document.addEventListener('visibilitychange', returned);
     return () => document.removeEventListener('visibilitychange', returned);
@@ -58,6 +65,7 @@ export default function PayDirect({ order, merchant, onDone, onClose, autoOpen =
     if (reply.status === 'SUCCESS') { await submit(reply); return; }
     if (reply.status === 'WEB') { result.current = { status: 'CUSTOMER_CONFIRMED' }; setState('confirm'); return; }
     setState('confirm');
+    if (['SUBMITTED', 'UNKNOWN', 'PENDING'].includes(reply.status)) setAuto(5); // app did not say failed → place by itself
     setMessage(reply.status === 'NOAPP' ? 'UPI ऐप नहीं खुला। फ़ोन में UPI ऐप उपलब्ध होना चाहिए।' : `UPI स्थिति: ${reply.status}। पहले अपने UPI ऐप में रकम कटने की स्थिति जाँचें। भुगतान नहीं हुआ हो तो नीचे के दूसरे तरीके आज़माएँ।`);
   };
   const saveQr = async () => {
@@ -82,6 +90,7 @@ export default function PayDirect({ order, merchant, onDone, onClose, autoOpen =
         <button className="btn primary block lg" onClick={() => pay('amount', '')}>{(isNative || isAndroidWeb) ? 'फ़ोन की UPI ऐप सूची से भुगतान करें' : 'UPI ऐप चुनें और भुगतान करें'}</button>
       </>}
       {state === 'waiting' && !isNative && <button className="btn ghost block" onClick={() => setState('confirm')}>UPI ऐप से वापस आ गए</button>}
+      {state === 'confirm' && auto > 0 && <div className="alert alert-green"><b>{auto} सेकंड में ऑर्डर अपने-आप भेजा जा रहा है…</b><button className="btn ghost small block" onClick={() => setAuto(0)}>रुकें — भुगतान नहीं हुआ</button></div>}
       {state === 'confirm' && <><input className="input" aria-label="UTR" placeholder="UTR / Approval Ref (यदि उपलब्ध हो)" value={utr} maxLength={100} onChange={e => setUtr(e.target.value)} /><button className="btn green block lg" onClick={() => submit({ ...result.current, status: 'CUSTOMER_CONFIRMED', approvalRef: utr.trim() || result.current.approvalRef || '' })}>मैंने भुगतान किया — ऑर्डर भेजें</button><p className="tiny muted">रकम कट गई हो तो दोबारा भुगतान न करें।</p><button className="btn ghost block" onClick={() => pay()}>भुगतान ऐप फिर खोलें</button>
         <div className="pd-alt"><b>भुगतान नहीं हो रहा? ये तरीके आज़माएँ:</b>
           <button className="btn ghost block" onClick={() => pay('plain')}>① रकम ख़ुद भरकर भुगतान ({rupee(order.amount)} कॉपी हो जाएगा)</button>
