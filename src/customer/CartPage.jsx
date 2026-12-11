@@ -179,8 +179,8 @@ export default function CartPage({ nav, onPlaced }) {
 
         <div className="card">
           <h4>Payment</h4>
+          <PayOpt id="upi_live" cur={pay} set={setPay} art="now" title={<span data-notr="">{t('Pay now via UPI Live')} <small className="upi-new" aria-label="new">NEW</small></span>} off={!liveUpi} offMsg="UPI Live is not started for this restaurant yet. Please choose another payment way." />
           {online && <PayOpt id="online" cur={pay} set={setPay} art="now" title="Pay online — UPI, card, net banking" />}
-          {liveUpi && <PayOpt id="upi_live" cur={pay} set={setPay} art="now" title={<span data-notr="">Pay via UPI Live <small className="upi-new">NEW</small></span>} />}
           <PayOpt id="upi_now" cur={pay} set={setPay} art="now" title="Pay now by UPI" off={!upiNow} />
           <PayOpt id="upi_rider" cur={pay} set={setPay} art="later" title="Pay on delivery by UPI" off={!upiDel} />
           <PayOpt id="cod" cur={pay} set={setPay} art="cash" title="Cash on delivery" off={!cod} offMsg={codStopMe ? 'Cash on delivery is off for your number because earlier cash orders were refused. Please pay by UPI.' : 'Cash on delivery is not available at this restaurant right now. Please pay by UPI.'} />
